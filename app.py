@@ -147,7 +147,7 @@ if menu=="🏠 Dashboard":
             st.info("Left se 🛒 Sale pe click karo")
         if st.button("💊 Stock Dekho", use_container_width=True):
             st.info("Left se 💊 Stock pe click karo")
-            st.caption("Made by Mr Shahzad | MediStore Pro - Support: 0347-1885780")
+    st.caption("Made by Mr Shahzad | MediStore Pro - Support: 0347-1885780")
 # ---------- STOCK ----------
 elif menu=="💊 Stock":
     st.header("💊 Stock")
