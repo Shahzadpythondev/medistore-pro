@@ -45,7 +45,9 @@ if not st.session_state.logged_in:
                 else:
                     st.error("Username ya Password ghalat hai!")
             st.caption("Demo Login - Store: store / store123 | Admin: admin / admin123")
+            st.caption("Made by Mr Shahzad | MediStore Pro")
     st.stop()
+    
 # ---------- DATA LOAD ----------
 s = conn.execute("SELECT * FROM settings WHERE id=1").fetchone()
 STORE_NAME, OWNER, PHONE, ADDRESS, STATUS, EXP_DATE = s[1], s[2], s[3], s[4], s[5], s[6]
@@ -61,6 +63,8 @@ if st.session_state.role=="admin":
     menu = st.sidebar.radio("Admin Menu", ["🛡️ Admin Panel", "🏠 Dashboard", "💊 Stock", "🛒 Sale", "📦 Purchase", "📒 Udhaar", "📊 Report", "⚙️ Store Setting", "💾 Backup"])
 else:
     menu = st.sidebar.radio("Menu", ["🏠 Dashboard", "💊 Stock", "🛒 Sale", "📦 Purchase", "📒 Udhaar", "📊 Report", "⚙️ Store Setting", "💾 Backup"])
+    st.sidebar.markdown("---")
+st.sidebar.caption("Made by Mr Shahzad 💊")
 if st.sidebar.button("🚪 Logout"):
     st.session_state.logged_in=False; st.rerun()
 # ---------- ADMIN PANEL ----------
@@ -143,6 +147,7 @@ if menu=="🏠 Dashboard":
             st.info("Left se 🛒 Sale pe click karo")
         if st.button("💊 Stock Dekho", use_container_width=True):
             st.info("Left se 💊 Stock pe click karo")
+            st.caption("Made by Mr Shahzad | MediStore Pro - Support: 0347-1885780")
 # ---------- STOCK ----------
 elif menu=="💊 Stock":
     st.header("💊 Stock")
