@@ -334,20 +334,39 @@ elif menu=="📒 Udhaar":
 # ---------- REPORT ----------
 elif menu == "📊 Report":
     st.header("📊 Report")
-
-    # Month Select
     month = st.text_input("Monthly (YYYY-MM)", value="2026-12")
     st.write(f"Month: {month}")
 
-    # Totals - Upar wale 3 dabbe
-    # Ye tumhare data se khud calculate honge
-    sale_month = sales_df[sales_df['date'].str.startswith(month)] if not sales_df.empty else sales_df
-    purchase_month = purchase_df[purchase_df['date'].str.startswith(month)] if not purchase_df.empty else purchase_df
+    # --- Sale Filter ---
+    if not sales_df.empty and 'date' in sales_df.columns:
+        sale_month = sales_df[
+            sales_df['date'].astype(str).str.startswith(month)
+        ]
+    else:
+        sale_month = sales_df
 
-    total_sale = sale_month['total'].sum() if not sale_month.empty else 0
-    total_purchase = purchase_month['total'].sum() if not purchase_month.empty else 0
+    # --- Purchase Filter ---
+    if not purchase_df.empty and 'date' in purchase_df.columns:
+        purchase_month = purchase_df[
+            purchase_df['date'].astype(str).str.startswith(month)
+        ]
+    else:
+        purchase_month = purchase_df
+
+    # --- Totals ---
+    if not sale_month.empty and 'total' in sale_month.columns:
+        total_sale = sale_month['total'].sum()
+    else:
+        total_sale = 0
+
+    if not purchase_month.empty and 'total' in purchase_month.columns:
+        total_purchase = purchase_month['total'].sum()
+    else:
+        total_purchase = 0
+
     total_profit = total_sale - total_purchase
 
+    # --- Upar 3 Dabbe ---
     col1, col2, col3 = st.columns(3)
     col1.metric("Total Sale", f"Rs {total_sale}")
     col2.metric("Total Purchase", f"Rs {total_purchase}")
@@ -356,6 +375,43 @@ elif menu == "📊 Report":
     st.subheader("Sale Detail")
     st.dataframe(sale_month)
 
+    # --- Download ---
+    if st.button("Report Download"):
+        import pandas as pd
+        from io import BytesIO
+
+        summary_data = [
+            ["Meri Medical Store - Monthly Report"],
+            ["Month:", month],
+            [""],
+            ["Total Sale:", int(total_sale)],
+            ["Total Purchase:", int(total_purchase)],
+            ["Total Profit:", int(total_profit)],
+            [""],
+            ["--- Sale Detail ---"],
+        ]
+        summary_df = pd.DataFrame(summary_data)
+
+        output = BytesIO()
+        with pd.ExcelWriter(output, engine='openpyxl') as writer:
+            summary_df.to_excel(
+                writer,
+                index=False,
+                header=False
+            )
+            sale_month.to_excel(
+                writer,
+                index=False,
+                startrow=8
+            )
+
+        st.download_button(
+            label="Excel Download Karo",
+            data=output.getvalue(),
+            file_name=f"Monthly_Report_{month}.xlsx",
+            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        )
+        st.success("Report taiyar hai! Upar Excel Download Karo dabao.")
     # --- FIXED DOWNLOAD - Upar Total + Neeche Detail ---
     import pandas as pd
     from io import BytesIO
