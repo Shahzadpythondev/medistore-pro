@@ -2,35 +2,10 @@ import streamlit as st
 import sqlite3, pandas as pd
 from datetime import date, timedelta
 import os
-
 st.set_page_config(page_title="MediStore Pro", layout="wide", page_icon="💊", initial_sidebar_state="auto")
-
 # ---------- MOBILE CLEAN CSS - CHANGE 1 : STREAMLIT BUTTONS HIDE ----------
-st.markdown("""
-<style>
-@media (max-width: 768px) {
-    .block-container { padding: 0.5rem !important; }
-    h1 { font-size: 22px !important; }
-    h2 { font-size: 18px !important; }
-    .stButton button { width: 100% !important; height: 48px !important; font-size: 16px !important; border-radius: 10px !important; }
-    .stMetric { background: #f0f8ff; padding: 10px; border-radius: 10px; }
-}
-.stButton button { border-radius: 10px; font-weight: bold; }
-div[data-testid="stMetric"] { background: #f8f9fa; padding: 12px; border-radius: 12px; border: 1px solid #e0e0e0; }
-/* Streamlit ke apne button chupao - Play Store jesi clean look */
-#MainMenu {visibility: hidden !important; display: none !important;}
-footer {visibility: hidden !important; display: none !important;}
-header {visibility: hidden !important; display: none !important;}
-.stDeployButton {display: none !important;}
-[data-testid="stToolbar"] {display: none !important;}
-[data-testid="stDecoration"] {display: none !important;}
-[data-testid="stStatusWidget"] {display: none !important;}
-[data-testid="stAppDeployButton"] {display: none !important;}
-</style>
-""", unsafe_allow_html=True)
-
+st.markdown(""" <style> @media (max-width: 768px) { .block-container { padding: 0.5rem !important; } h1 { font-size: 22px !important; } h2 { font-size: 18px !important; } .stButton button { width: 100% !important; height: 48px !important; font-size: 16px !important; border-radius: 10px !important; } .stMetric { background: #f0f8ff; padding: 10px; border-radius: 10px; } } .stButton button { border-radius: 10px; font-weight: bold; } div[data-testid="stMetric"] { background: #f8f9fa; padding: 12px; border-radius: 12px; border: 1px solid #e0e0e0; } /* Streamlit ke apne button chupao - Play Store jesi clean look */ #MainMenu {visibility: hidden !important; display: none !important;} footer {visibility: hidden !important; display: none !important;} header {visibility: hidden !important; display: none !important;} .stDeployButton {display: none !important;} [data-testid="stToolbar"] {display: none !important;} [data-testid="stDecoration"] {display: none !important;} [data-testid="stStatusWidget"] {display: none !important;} [data-testid="stAppDeployButton"] {display: none !important;} </style> """, unsafe_allow_html=True)
 DB = "medistore.db"
-
 def ensure_col(conn, table, col, coltype):
     try:
         cols = [r[1] for r in conn.execute(f"PRAGMA table_info({table})").fetchall()]
@@ -39,7 +14,6 @@ def ensure_col(conn, table, col, coltype):
             conn.commit()
     except Exception:
         pass
-
 def get_conn():
     conn = sqlite3.connect(DB, check_same_thread=False)
     conn.execute("CREATE TABLE IF NOT EXISTS settings (id INTEGER PRIMARY KEY, store_name TEXT, owner TEXT, phone TEXT, address TEXT, status TEXT DEFAULT 'Active', expiry_date TEXT, store_id TEXT)")
@@ -51,7 +25,6 @@ def get_conn():
     conn.commit()
     for t in ["settings","stock","sales","purchase","udhaar","users"]:
         ensure_col(conn, t, "store_id", "TEXT")
-    # Purane data ko admin store me daal do taake data na ure
     try:
         conn.execute("UPDATE settings SET store_id='admin' WHERE store_id IS NULL OR store_id=''")
         conn.execute("UPDATE stock SET store_id='admin' WHERE store_id IS NULL OR store_id=''")
@@ -63,10 +36,7 @@ def get_conn():
     except Exception:
         pass
     return conn
-
 conn = get_conn()
-
-# Default Admin banao
 if not conn.execute("SELECT * FROM users WHERE username='admin'").fetchone():
     conn.execute("INSERT INTO users (username,password,role,store_id) VALUES ('admin','admin123','admin','admin')")
     conn.commit()
@@ -79,14 +49,12 @@ if not conn.execute("SELECT * FROM settings WHERE store_id='admin'").fetchone():
 if not conn.execute("SELECT * FROM settings WHERE store_id='store'").fetchone():
     conn.execute("INSERT INTO settings (store_name,owner,phone,address,status,expiry_date,store_id) VALUES ('Store Medical','Store Owner','0300-0000000','Main Bazaar','Active',?,'store')", (str(date.today()+timedelta(days=30)),))
     conn.commit()
-
 # ---------- LOGIN SYSTEM - CHANGE 2 : MULTI STORE LOGIN ----------
 if "logged_in" not in st.session_state:
     st.session_state.logged_in = False
     st.session_state.role = ""
     st.session_state.store_id = ""
     st.session_state.username = ""
-
 if not st.session_state.logged_in:
     st.markdown("<h1 style='text-align:center'>💊 MediStore Pro</h1>", unsafe_allow_html=True)
     st.markdown("<p style='text-align:center'>Medical Store Ka Complete Hisab - Easy & Safe</p>", unsafe_allow_html=True)
@@ -109,7 +77,6 @@ if not st.session_state.logged_in:
             st.caption("Demo Login - Store: store / store123 | Admin: admin / admin123")
             st.caption("Made by Mr Shahzad | MediStore Pro")
     st.stop()
-
 # ---------- DATA LOAD - SIRF APNE STORE KA DATA ----------
 SID = st.session_state.store_id
 s = conn.execute("SELECT * FROM settings WHERE store_id=?", (SID,)).fetchone()
@@ -118,25 +85,22 @@ if not s:
     conn.commit()
     s = conn.execute("SELECT * FROM settings WHERE store_id=?", (SID,)).fetchone()
 STORE_NAME, OWNER, PHONE, ADDRESS, STATUS, EXP_DATE = s[1], s[2], s[3], s[4], s[5], s[6]
-
 if st.session_state.role == "store" and STATUS == "Inactive":
     st.error("⛔ Aapka Account Inactive Hai. Admin se rabta karen. Payment ke baad dobara chalega.")
     if st.button("Logout"):
         st.session_state.logged_in = False; st.rerun()
     st.stop()
-
-# ---------- SIDEBAR ----------
+# ---------- SIDEBAR - CHANGE 1 : ADMIN KO SIRF ADMIN PANEL ----------
 st.sidebar.title(f"💊 {STORE_NAME}")
 st.sidebar.caption(f"{OWNER} | {PHONE} | Role: {st.session_state.role.upper()}")
 if st.session_state.role == "admin":
-    menu = st.sidebar.radio("Admin Menu", ["🛡️ Admin Panel", "🏠 Dashboard", "💊 Stock", "🛒 Sale", "📦 Purchase", "📒 Udhaar", "📊 Report", "⚙️ Store Setting", "💾 Backup"])
+    menu = st.sidebar.radio("Admin Menu", ["🛡️ Admin Panel"])
 else:
     menu = st.sidebar.radio("Menu", ["🏠 Dashboard", "💊 Stock", "🛒 Sale", "📦 Purchase", "📒 Udhaar", "📊 Report", "⚙️ Store Setting", "💾 Backup"])
 st.sidebar.markdown("---")
 st.sidebar.caption("Made by Mr Shahzad 💊")
 if st.sidebar.button("🚪 Logout"):
     st.session_state.logged_in = False; st.rerun()
-
 # ---------- ADMIN PANEL ----------
 if menu == "🛡️ Admin Panel":
     st.title("🛡️ Admin Panel - Shahzad Bhai")
@@ -195,7 +159,6 @@ if menu == "🛡️ Admin Panel":
                 conn.execute("UPDATE users SET password=? WHERE username=?", (new_pass, ch_user)); conn.commit(); st.success(f"{ch_user} ka password change ho gaya!")
             else:
                 st.error("Password likho")
-
 # ---------- DASHBOARD ----------
 if menu == "🏠 Dashboard":
     st.markdown(f"""<div style="background: linear-gradient(90deg, #0f5132, #198754); padding: 18px 20px; border-radius: 14px; color: white;"><h2 style="margin:0; color:white;">💊 {STORE_NAME}</h2><p style="margin:4px 0 0 0; opacity:0.9; font-size:14px;">{OWNER} &nbsp;|&nbsp; {PHONE} &nbsp;|&nbsp; {ADDRESS} &nbsp;|&nbsp; 📅 {date.today().strftime('%d %B %Y')}</p></div>""", unsafe_allow_html=True)
@@ -215,11 +178,17 @@ if menu == "🏠 Dashboard":
     st.write("")
     left, right = st.columns([2, 1])
     with left:
-        st.subheader("📈 Last 7 Din Ki Sale")
-        chart_df = pd.read_sql("SELECT date, SUM(total) as Total FROM sales WHERE date >= date('now','-6 days') AND store_id=? GROUP BY date ORDER BY date".replace("?", "'"+SID+"'"), conn)
-        if len(chart_df) == 0: st.info("Abhi koi sale nahi hai. Sale karo to yahan graph aayega.")
+        # ---------- CHANGE 2 : GRAPH HATA DIYA, ISKI JAGAH PROFIT + TOP SELLING ----------
+        today_pur = conn.execute("SELECT COALESCE(SUM(total),0) FROM purchase WHERE date=? AND store_id=?", (today, SID)).fetchone()[0]
+        today_profit = today_sale[0] - today_pur
+        st.markdown(f"""<div style="background:#e8f5e9; padding:16px; border-radius:12px; border:1px solid #198754;"><p style="margin:0; font-size:13px; color:#555;">💰 Aaj Ka Profit (Sale - Purchase)</p><h2 style="margin:4px 0 0 0; color:#0f5132;">Rs {today_profit:,.0f}</h2><p style="margin:4px 0 0 0; font-size:12px; color:#555;">Aaj Sale: Rs {today_sale[0]:,.0f} | Aaj Purchase: Rs {today_pur:,.0f}</p></div>""", unsafe_allow_html=True)
+        st.write("")
+        st.subheader("🏆 Top 5 Bikne Wali Dawaiyan")
+        top_df = pd.read_sql(f"SELECT item as Dawai, SUM(qty) as Qty, SUM(total) as Total FROM sales WHERE store_id='{SID}' GROUP BY item ORDER BY Qty DESC LIMIT 5", conn)
+        if len(top_df) == 0:
+            st.info("Abhi koi sale nahi hai. Sale karo to yahan Top Dawaiyan aayengi.")
         else:
-            chart_df['date'] = pd.to_datetime(chart_df['date']).dt.strftime('%d %b'); st.bar_chart(chart_df.set_index('date'))
+            st.dataframe(top_df, use_container_width=True, hide_index=True)
         st.subheader("🧾 Aaj Ki Aakhri 5 Sales")
         recent = pd.read_sql(f"SELECT item as Dawai, qty as Qty, total as Total, customer as Customer, payment as Payment FROM sales WHERE date='{today}' AND store_id='{SID}' ORDER BY id DESC LIMIT 5", conn)
         if len(recent) == 0: st.caption("Aaj abhi tak koi sale nahi hui.")
@@ -238,7 +207,6 @@ if menu == "🏠 Dashboard":
         if st.button("➕ Nayi Sale Karo", use_container_width=True): st.info("Left se 🛒 Sale pe click karo")
         if st.button("💊 Stock Dekho", use_container_width=True): st.info("Left se 💊 Stock pe click karo")
     st.caption("Made by Mr Shahzad | MediStore Pro - Support: 0347-1885780")
-
 # ---------- STOCK ----------
 elif menu == "💊 Stock":
     st.header("💊 Stock")
@@ -273,7 +241,6 @@ elif menu == "💊 Stock":
             conn.execute("UPDATE stock SET qty=?, sell_price=?, buy_price=? WHERE id=? AND store_id=?", (new_qty, new_sell, new_buy, int(sel_id), SID)); conn.commit(); st.success("Stock theek ho gaya!"); st.rerun()
         if b2.button("🗑️ Stock Delete Karo", use_container_width=True):
             conn.execute("DELETE FROM stock WHERE id=? AND store_id=?", (int(sel_id), SID)); conn.commit(); st.warning("Stock delete ho gaya!"); st.rerun()
-
 # ---------- SALE ----------
 elif menu == "🛒 Sale":
     st.header("🛒 Sale / Billing")
@@ -312,7 +279,6 @@ elif menu == "🛒 Sale":
             conn.execute("UPDATE stock SET qty=qty+? WHERE name=? AND store_id=?", (float(srow['qty']), srow['item'], SID))
             conn.execute("DELETE FROM sales WHERE id=? AND store_id=?", (int(del_id), SID))
             conn.commit(); st.warning("Sale delete ho gayi, Stock wapis aa gaya!"); st.rerun()
-
 # ---------- PURCHASE ----------
 elif menu == "📦 Purchase":
     st.header("📦 Purchase")
@@ -344,7 +310,6 @@ elif menu == "📦 Purchase":
             conn.execute("UPDATE stock SET qty=qty-? WHERE name=? AND store_id=?", (float(prow['qty']), prow['item'], SID))
             conn.execute("DELETE FROM purchase WHERE id=? AND store_id=?", (int(pid), SID))
             conn.commit(); st.warning("Purchase delete ho gayi, Stock se bhi kam ho gaya."); st.rerun()
-
 # ---------- UDHAAR ----------
 elif menu == "📒 Udhaar":
     st.header("📒 Udhaar Khata")
@@ -371,7 +336,6 @@ elif menu == "📒 Udhaar":
             conn.execute("UPDATE udhaar SET status='Paid' WHERE id=? AND store_id=?", (int(uid), SID)); conn.commit(); st.success("Clear ho gaya!"); st.rerun()
         if b3.button("🗑️ Delete Kar Do", use_container_width=True):
             conn.execute("DELETE FROM udhaar WHERE id=? AND store_id=?", (int(uid), SID)); conn.commit(); st.warning("Delete ho gaya!"); st.rerun()
-
 # ---------- REPORT ----------
 elif menu == "📊 Report":
     st.header("📊 Report")
@@ -413,7 +377,6 @@ elif menu == "📊 Report":
         pdf_bytes = bytes(pdf.output(dest='S'))
         st.download_button(label="PDF Download Karo", data=pdf_bytes, file_name=f"{report_type}_Report_{period}.pdf", mime="application/pdf")
         st.success("PDF taiyar hai! Upar PDF Download Karo dabao.")
-
 # ---------- SETTINGS ----------
 elif menu == "⚙️ Store Setting":
     st.header("⚙️ Store Setting - Customize")
@@ -421,7 +384,6 @@ elif menu == "⚙️ Store Setting":
         nn = st.text_input("Store Ka Naam", value=STORE_NAME); oo = st.text_input("Owner", value=OWNER); pp = st.text_input("Phone", value=PHONE); aa = st.text_input("Address", value=ADDRESS)
         if st.form_submit_button("Save Karo", use_container_width=True):
             conn.execute("UPDATE settings SET store_name=?, owner=?, phone=?, address=? WHERE store_id=?", (nn, oo, pp, aa, SID)); conn.commit(); st.success("Ho gaya!"); st.rerun()
-
 # ---------- BACKUP ----------
 elif menu == "💾 Backup":
     st.header("💾 Backup - Data Safe")
