@@ -74,7 +74,7 @@ if not st.session_state.logged_in:
                     st.rerun()
                 else:
                     st.error("Username ya Password ghalat hai!")
-            st.caption("Demo Login - Store: store / store123 | Admin: admin / admin123")
+            st.caption("Apna Username aur Password likh ke Login karo")
             st.caption("Made by Mr Shahzad | MediStore Pro")
     st.stop()
 # ---------- DATA LOAD - SIRF APNE STORE KA DATA ----------
