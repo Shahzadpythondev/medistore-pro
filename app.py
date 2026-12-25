@@ -278,49 +278,99 @@ elif menu=="📒 Udhaar":
         if b3.button("🗑️ Delete Kar Do", use_container_width=True):
             conn.execute("DELETE FROM udhaar WHERE id=?", (int(uid),))
             conn.commit(); st.warning("Delete ho gaya!"); st.rerun()
+
 # ---------- REPORT - FIXED ONLY THIS SECTION ----------
 elif menu == "📊 Report":
     st.header("📊 Report")
-    month = st.text_input("Monthly (YYYY-MM)", value="2026-12")
-    st.write(f"Month: {month}")
-    sale_month = pd.read_sql(f"SELECT * FROM sales WHERE strftime('%Y-%m', date) = '{month}' ORDER BY id DESC", conn)
-    purchase_month = pd.read_sql(f"SELECT * FROM purchase WHERE strftime('%Y-%m', date) = '{month}' ORDER BY id DESC", conn)
+    report_type = st.radio("Report Kis Tarah Chahiye?", ["Monthly", "Yearly"], horizontal=True)
+
+    if report_type == "Monthly":
+        month = st.text_input("Monthly (YYYY-MM)", value="2026-12")
+        period = month
+        sale_q = f"SELECT * FROM sales WHERE strftime('%Y-%m', date) = '{month}'"
+        pur_q = f"SELECT * FROM purchase WHERE strftime('%Y-%m', date) = '{month}'"
+    else:
+        year = st.text_input("Yearly (YYYY)", value="2026")
+        period = year
+        sale_q = f"SELECT * FROM sales WHERE strftime('%Y', date) = '{year}'"
+        pur_q = f"SELECT * FROM purchase WHERE strftime('%Y', date) = '{year}'"
+
+    st.write(f"Period: {period}")
+    sale_month = pd.read_sql(sale_q, conn)
+    purchase_month = pd.read_sql(pur_q, conn)
+
     if not sale_month.empty and 'total' in sale_month.columns:
         total_sale = sale_month['total'].sum()
+        total_bills = len(sale_month)
+        total_qty = sale_month['qty'].sum()
     else:
         total_sale = 0
+        total_bills = 0
+        total_qty = 0
+
     if not purchase_month.empty and 'total' in purchase_month.columns:
         total_purchase = purchase_month['total'].sum()
     else:
         total_purchase = 0
+
     total_profit = total_sale - total_purchase
+    total_udhaar = conn.execute("SELECT COALESCE(SUM(amount),0) FROM udhaar WHERE status='Pending'").fetchone()[0]
+    stock_val = conn.execute("SELECT COALESCE(SUM(qty*buy_price),0) FROM stock").fetchone()[0]
+
     col1, col2, col3 = st.columns(3)
     col1.metric("Total Sale", f"Rs {total_sale:,.0f}")
     col2.metric("Total Purchase", f"Rs {total_purchase:,.0f}")
     col3.metric("Net Profit", f"Rs {total_profit:,.0f}")
+
     st.subheader("Sale Detail")
     st.dataframe(sale_month, use_container_width=True, hide_index=True)
     st.subheader("Purchase Detail")
     st.dataframe(purchase_month, use_container_width=True, hide_index=True)
-    if st.button("Report Download"):
+
+    # --- PDF Download - 1 Page Summary Only ---
+    if st.button("PDF Report Download - 1 Page"):
+        from fpdf import FPDF
         from io import BytesIO
-        summary_data = [
-            ["Meri Medical Store - Monthly Report"],
-            ["Month:", month],
-            [""],
-            ["Total Sale:", int(total_sale)],
-            ["Total Purchase:", int(total_purchase)],
-            ["Total Profit:", int(total_profit)],
-            [""],
-            ["--- Sale Detail ---"],
+
+        pdf = FPDF(orientation='P', unit='mm', format='A4')
+        pdf.set_auto_page_break(auto=False)
+        pdf.add_page()
+        pdf.set_font("Arial", "B", 18)
+        pdf.cell(0, 12, STORE_NAME, ln=True, align='C')
+        pdf.set_font("Arial", "", 11)
+        pdf.cell(0, 7, f"{OWNER} | {PHONE} | {ADDRESS}", ln=True, align='C')
+        pdf.cell(0, 7, f"{report_type} Report - Period: {period}", ln=True, align='C')
+        pdf.ln(4)
+        pdf.set_draw_color(0, 0, 0)
+        pdf.line(10, pdf.get_y(), 200, pdf.get_y())
+        pdf.ln(6)
+        pdf.set_font("Arial", "B", 13)
+        pdf.cell(0, 9, "Summary", ln=True)
+        pdf.set_font("Arial", "", 12)
+        rows = [
+            ("Total Sale", f"Rs {int(total_sale)}"),
+            ("Total Purchase", f"Rs {int(total_purchase)}"),
+            ("Net Profit", f"Rs {int(total_profit)}"),
+            ("Total Bills", str(total_bills)),
+            ("Total Qty Sold", str(int(total_qty))),
+            ("Udhaar Baqi (Pending)", f"Rs {int(total_udhaar)}"),
+            ("Stock Value (Abhi)", f"Rs {int(stock_val)}"),
         ]
-        summary_df = pd.DataFrame(summary_data)
-        output = BytesIO()
-        with pd.ExcelWriter(output, engine='openpyxl') as writer:
-            summary_df.to_excel(writer, index=False, header=False)
-            sale_month.to_excel(writer, index=False, startrow=8)
-        st.download_button(label="Excel Download Karo", data=output.getvalue(), file_name=f"Monthly_Report_{month}.xlsx", mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
-        st.success("Report taiyar hai! Upar Excel Download Karo dabao.")
+        for label, val in rows:
+            pdf.cell(90, 9, label, border=1)
+            pdf.cell(0, 9, val, border=1, ln=True)
+        pdf.ln(6)
+        pdf.set_font("Arial", "I", 10)
+        pdf.cell(0, 7, "Generated by MediStore Pro - Thanks!", ln=True, align='C')
+
+        pdf_bytes = bytes(pdf.output(dest='S'))
+        st.download_button(
+            label="PDF Download Karo",
+            data=pdf_bytes,
+            file_name=f"{report_type}_Report_{period}.pdf",
+            mime="application/pdf"
+        )
+        st.success("PDF taiyar hai! Upar PDF Download Karo dabao.")
 # ---------- SETTINGS ----------
 elif menu=="⚙️ Store Setting":
     st.header("⚙️ Store Setting - Customize")
