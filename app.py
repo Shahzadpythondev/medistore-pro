@@ -332,25 +332,60 @@ elif menu=="📒 Udhaar":
             conn.execute("DELETE FROM udhaar WHERE id=?", (int(uid),))
             conn.commit(); st.warning("Delete ho gaya!"); st.rerun()
 # ---------- REPORT ----------
-elif menu=="📊 Report":
+elif menu == "📊 Report":
     st.header("📊 Report")
-    typ = st.radio("Report", ["Monthly","Yearly"], horizontal=True)
-    if typ=="Monthly":
-        m = st.text_input("Mahina (2026-12)", value=str(date.today())[:7])
-        sale = conn.execute("SELECT COALESCE(SUM(total),0) FROM sales WHERE strftime('%Y-%m',date)=?", (m,)).fetchone()[0]
-        pur = conn.execute("SELECT COALESCE(SUM(total),0) FROM purchase WHERE strftime('%Y-%m',date)=?", (m,)).fetchone()[0]
-        df = pd.read_sql(f"SELECT date, item, qty, total, customer, payment FROM sales WHERE strftime('%Y-%m',date)='{m}'", conn)
-    else:
-        m = st.text_input("Saal (2026)", value=str(date.today())[:4])
-        sale = conn.execute("SELECT COALESCE(SUM(total),0) FROM sales WHERE strftime('%Y',date)=?", (m,)).fetchone()[0]
-        pur = conn.execute("SELECT COALESCE(SUM(total),0) FROM purchase WHERE strftime('%Y',date)=?", (m,)).fetchone()[0]
-        df = pd.read_sql(f"SELECT date, item, qty, total, customer, payment FROM sales WHERE strftime('%Y',date)='{m}'", conn)
-    c1,c2,c3 = st.columns(3)
-    c1.metric("Sale", f"Rs {sale:,.0f}"); c2.metric("Purchase", f"Rs {pur:,.0f}"); c3.metric("Profit", f"Rs {sale-pur:,.0f}")
-    st.dataframe(df, use_container_width=True, hide_index=True)
-    if len(df)>0:
-        st.download_button("📥 Report Download", df.to_csv(index=False).encode('utf-8'), file_name=f"report_{m}.csv")
 
+    # Month Select
+    month = st.text_input("Monthly (YYYY-MM)", value="2026-12")
+    st.write(f"Month: {month}")
+
+    # Totals - Upar wale 3 dabbe
+    # Ye tumhare data se khud calculate honge
+    sale_month = sales_df[sales_df['date'].str.startswith(month)] if not sales_df.empty else sales_df
+    purchase_month = purchase_df[purchase_df['date'].str.startswith(month)] if not purchase_df.empty else purchase_df
+
+    total_sale = sale_month['total'].sum() if not sale_month.empty else 0
+    total_purchase = purchase_month['total'].sum() if not purchase_month.empty else 0
+    total_profit = total_sale - total_purchase
+
+    col1, col2, col3 = st.columns(3)
+    col1.metric("Total Sale", f"Rs {total_sale}")
+    col2.metric("Total Purchase", f"Rs {total_purchase}")
+    col3.metric("Net Profit", f"Rs {total_profit}")
+
+    st.subheader("Sale Detail")
+    st.dataframe(sale_month)
+
+    # --- FIXED DOWNLOAD - Upar Total + Neeche Detail ---
+    import pandas as pd
+    from io import BytesIO
+
+    if st.button("Report Download"):
+        summary_data = [
+            ["Meri Medical Store - Monthly Report"],
+            ["Month:", month],
+            [""],
+            ["Total Sale:", int(total_sale)],
+            ["Total Purchase:", int(total_purchase)],
+            ["Total Profit:", int(total_profit)],
+            [""],
+            ["--- Sale Detail ---"],
+        ]
+        summary_df = pd.DataFrame(summary_data)
+
+        output = BytesIO()
+        with pd.ExcelWriter(output, engine='openpyxl') as writer:
+            summary_df.to_excel(writer, index=False, header=False)
+            # Detail ko 8 line neeche se likho
+            sale_month.to_excel(writer, index=False, startrow=8)
+        
+        st.download_button(
+            label="Excel Download Karo",
+            data=output.getvalue(),
+            file_name=f"Monthly_Report_{month}.xlsx",
+            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        )
+        st.success("Report taiyar hai! Upar Excel Download Karo dabao.")
 # ---------- SETTINGS ----------
 elif menu=="⚙️ Store Setting":
     st.header("⚙️ Store Setting - Customize")
