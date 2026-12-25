@@ -38,7 +38,7 @@ def get_conn():
     return conn
 conn = get_conn()
 if not conn.execute("SELECT * FROM users WHERE username='admin'").fetchone():
-    conn.execute("INSERT INTO users (username,password,role,store_id) VALUES ('admin','admin123','admin','admin')")
+    conn.execute("INSERT INTO users (username,password,role,store_id) VALUES ('admin','phys19111@','admin','admin')")
     conn.commit()
 if not conn.execute("SELECT * FROM users WHERE username='store'").fetchone():
     conn.execute("INSERT INTO users (username,password,role,store_id) VALUES ('store','store123','store','store')")
