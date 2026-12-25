@@ -211,8 +211,24 @@ elif menu=="💊 Stock":
                     conn.execute("INSERT INTO stock (name,company,batch,qty,buy_price,sell_price,expiry,barcode) VALUES (?,?,?,?,?,?,?,'')", (name,company,batch,qty,buy,sell,str(expiry)))
                     conn.commit(); st.success("Add ho gayi!"); st.rerun()
     search = st.text_input("🔍 Search...")
-    df = pd.read_sql(f"SELECT name, company, qty, buy_price, sell_price, expiry FROM stock WHERE name LIKE '%{search}%'", conn)
+    df = pd.read_sql(f"SELECT * FROM stock WHERE name LIKE '%{search}%'", conn)
     st.dataframe(df, use_container_width=True, hide_index=True)
+
+    if len(df)>0:
+        st.subheader("✏️ Stock Edit / Delete")
+        sel_id = st.selectbox("Kis Dawai Ko Theek Karna Hai?", df['id'].tolist(), format_func=lambda x: f"{df[df['id']==x].iloc[0]['name']} - Qty: {df[df['id']==x].iloc[0]['qty']}")
+        row = df[df['id']==sel_id].iloc[0]
+        c1,c2,c3 = st.columns(3)
+        new_qty = c1.number_input("Nayi Quantity", value=float(row['qty']))
+        new_sell = c2.number_input("Nayi Sale Price", value=float(row['sell_price']))
+        new_buy = c3.number_input("Nayi Buy Price", value=float(row['buy_price']))
+        b1,b2 = st.columns(2)
+        if b1.button("✅ Stock Edit Karo", use_container_width=True):
+            conn.execute("UPDATE stock SET qty=?, sell_price=?, buy_price=? WHERE id=?", (new_qty, new_sell, new_buy, int(sel_id)))
+            conn.commit(); st.success("Stock theek ho gaya!"); st.rerun()
+        if b2.button("🗑️ Stock Delete Karo", use_container_width=True):
+            conn.execute("DELETE FROM stock WHERE id=?", (int(sel_id),))
+            conn.commit(); st.warning("Stock delete ho gaya!"); st.rerun()
 
 # ---------- SALE ----------
 elif menu=="🛒 Sale":
@@ -235,7 +251,24 @@ elif menu=="🛒 Sale":
                 conn.execute("INSERT INTO udhaar (date,customer,amount,status) VALUES (?,?,?,'Pending')", (str(date.today()), cust, total))
             conn.commit(); st.success("Sale ho gayi!"); st.rerun()
     st.subheader("Aaj Ki Sales")
-    st.dataframe(pd.read_sql(f"SELECT item, qty, total, customer, payment FROM sales WHERE date='{date.today()}' ORDER BY id DESC", conn), use_container_width=True, hide_index=True)
+    st.dataframe(pd.read_sql(f"SELECT * FROM sales WHERE date='{date.today()}' ORDER BY id DESC", conn), use_container_width=True, hide_index=True)
+
+    st.subheader("✏️ Sale Edit / Delete - Ghalti Theek Karo")
+    all_sales = pd.read_sql("SELECT * FROM sales ORDER BY id DESC LIMIT 20", conn)
+    if len(all_sales)>0:
+        del_id = st.selectbox("Konsi Sale Theek Karni Hai?", all_sales['id'].tolist(), format_func=lambda x: f"{all_sales[all_sales['id']==x].iloc[0]['item']} - Qty: {all_sales[all_sales['id']==x].iloc[0]['qty']} - Rs {all_sales[all_sales['id']==x].iloc[0]['total']} - {all_sales[all_sales['id']==x].iloc[0]['customer']}")
+        srow = all_sales[all_sales['id']==del_id].iloc[0]
+        new_sqty = st.number_input("Nayi Quantity Likho", value=float(srow['qty']), min_value=1.0, step=1.0)
+        b1,b2 = st.columns(2)
+        if b1.button("✅ Sale Edit Karo", use_container_width=True):
+            diff = new_sqty - float(srow['qty'])
+            conn.execute("UPDATE stock SET qty=qty-? WHERE name=?", (diff, srow['item']))
+            conn.execute("UPDATE sales SET qty=?, total=? WHERE id=?", (new_sqty, new_sqty*float(srow['price']), int(del_id)))
+            conn.commit(); st.success("Sale theek ho gayi! Stock bhi theek ho gaya."); st.rerun()
+        if b2.button("🗑️ Sale Delete Karo", use_container_width=True):
+            conn.execute("UPDATE stock SET qty=qty+? WHERE name=?", (float(srow['qty']), srow['item']))
+            conn.execute("DELETE FROM sales WHERE id=?", (int(del_id),))
+            conn.commit(); st.warning("Sale delete ho gayi, Stock wapis aa gaya!"); st.rerun()
 
 # ---------- PURCHASE ----------
 elif menu=="📦 Purchase":
@@ -249,35 +282,55 @@ elif menu=="📦 Purchase":
             conn.execute("INSERT INTO purchase (date,item,qty,total,supplier) VALUES (?,?,?,?,?)", (str(date.today()), item, qty, total, supp))
             conn.execute("UPDATE stock SET qty=qty+? WHERE name=?", (qty, item))
             conn.commit(); st.success("Save ho gaya!"); st.rerun()
-    st.dataframe(pd.read_sql("SELECT date, item, qty, total, supplier FROM purchase ORDER BY id DESC LIMIT 50", conn), use_container_width=True, hide_index=True)
+    df_p = pd.read_sql("SELECT * FROM purchase ORDER BY id DESC LIMIT 50", conn)
+    st.dataframe(df_p, use_container_width=True, hide_index=True)
+    if len(df_p)>0:
+        st.subheader("✏️ Purchase Edit / Delete")
+        pid = st.selectbox("Konsi Purchase Theek Karni Hai?", df_p['id'].tolist(), format_func=lambda x: f"{df_p[df_p['id']==x].iloc[0]['item']} - Rs {df_p[df_p['id']==x].iloc[0]['total']}")
+        prow = df_p[df_p['id']==pid].iloc[0]
+        c1,c2 = st.columns(2)
+        new_pqty = c1.number_input("Nayi Quantity", value=float(prow['qty']))
+        new_ptotal = c2.number_input("Naya Total", value=float(prow['total']))
+        b1,b2 = st.columns(2)
+        if b1.button("✅ Purchase Edit Karo", use_container_width=True):
+            diff = new_pqty - float(prow['qty'])
+            conn.execute("UPDATE purchase SET qty=?, total=? WHERE id=?", (new_pqty, new_ptotal, int(pid)))
+            conn.execute("UPDATE stock SET qty=qty+? WHERE name=?", (diff, prow['item']))
+            conn.commit(); st.success("Purchase theek ho gayi! Stock bhi theek ho gaya."); st.rerun()
+        if b2.button("🗑️ Purchase Delete Karo", use_container_width=True):
+            conn.execute("UPDATE stock SET qty=qty-? WHERE name=?", (float(prow['qty']), prow['item']))
+            conn.execute("DELETE FROM purchase WHERE id=?", (int(pid),))
+            conn.commit(); st.warning("Purchase delete ho gayi, Stock se bhi kam ho gaya."); st.rerun()
 
 # ---------- UDHAAR ----------
 elif menu=="📒 Udhaar":
     st.header("📒 Udhaar Khata")
-    
-    # --- Naya Udhaar Direct Add Karo ---
     with st.expander("➕ Naya Udhaar Add Karo", expanded=True):
         with st.form("new_udhaar"):
             c1,c2 = st.columns(2)
             cust_name = c1.text_input("Customer Ka Naam *")
             amt = c2.number_input("Kitne Rs Udhaar Diye?", min_value=0.0, step=10.0)
-            note = st.text_input("Kis Cheez Ka Udhaar Hai? (Jese Panadol 2 Pate)")
             if st.form_submit_button("Udhaar Add Karo", use_container_width=True):
                 if cust_name and amt>0:
                     conn.execute("INSERT INTO udhaar (date,customer,amount,status) VALUES (?,?,?,'Pending')", (str(date.today()), cust_name, amt))
-                    conn.commit(); st.success(f"{cust_name} ka Rs {amt} udhaar add ho gaya!"); st.rerun()
-                else:
-                    st.error("Naam aur Amount dono likhna zaroori hai")
-
+                    conn.commit(); st.success("Add ho gaya!"); st.rerun()
     df = pd.read_sql("SELECT * FROM udhaar WHERE status='Pending' ORDER BY id DESC", conn)
-    st.subheader("Baqi Udhaar Wale Log")
     st.dataframe(df, use_container_width=True, hide_index=True)
     if len(df)>0:
         st.metric("Total Udhaar Baqi", f"Rs {df['amount'].sum():,.0f}")
-        uid = st.selectbox("Jis Ka Udhaar Clear Karna Hai", df['id'].tolist())
-        if st.button("✅ Udhaar Clear Kar Do", use_container_width=True):
+        uid = st.selectbox("Kis Ka Udhaar Theek Karna Hai?", df['id'].tolist(), format_func=lambda x: f"{df[df['id']==x].iloc[0]['customer']} - Rs {df[df['id']==x].iloc[0]['amount']}")
+        urow = df[df['id']==uid].iloc[0]
+        new_amt = st.number_input("Nayi Amount Likho", value=float(urow['amount']))
+        b1,b2,b3 = st.columns(3)
+        if b1.button("✅ Edit Karo", use_container_width=True):
+            conn.execute("UPDATE udhaar SET amount=? WHERE id=?", (new_amt, int(uid)))
+            conn.commit(); st.success("Theek ho gaya!"); st.rerun()
+        if b2.button("💰 Clear Kar Do", use_container_width=True):
             conn.execute("UPDATE udhaar SET status='Paid' WHERE id=?", (int(uid),))
             conn.commit(); st.success("Clear ho gaya!"); st.rerun()
+        if b3.button("🗑️ Delete Kar Do", use_container_width=True):
+            conn.execute("DELETE FROM udhaar WHERE id=?", (int(uid),))
+            conn.commit(); st.warning("Delete ho gaya!"); st.rerun()
 # ---------- REPORT ----------
 elif menu=="📊 Report":
     st.header("📊 Report")
