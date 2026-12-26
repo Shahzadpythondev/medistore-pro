@@ -378,8 +378,18 @@ elif menu == "⚙️ Store Setting":
             st.success("Ho gaya!")
             st.rerun()
 elif menu == "💾 Backup":
-    st.header("💾 Backup - Supabase me Auto Backup Hai")
-    st.success("Ab data Supabase Cloud me hai.")
+    st.header("💾 Backup - Apna Data Safe Karo")
+    st.info("Roz ya Haftay me 1 baar neeche wala button dabao aur file apne Mobile me save kar lo.")
+    import io
+    buf = io.BytesIO()
+    with pd.ExcelWriter(buf, engine="openpyxl") as writer:
+        for tbl in ["stock", "sales", "purchase", "udhaar"]:
+            df = read_sql(f"SELECT * FROM {tbl} WHERE store_id='{SID}'")
+            df.to_excel(writer, sheet_name=tbl, index=False)
+    st.download_button("📥 📗 FULL BACKUP Download Karo (Excel - 1 File Me Sab Kuch)", buf.getvalue(), file_name=f"MediStore_Backup_{SID}_{date.today()}.xlsx", mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", use_container_width=True)
+    st.markdown("---")
+    st.subheader("Alag Alag File Chahiye To")
     for tbl in ["stock", "sales", "purchase", "udhaar"]:
         df = read_sql(f"SELECT * FROM {tbl} WHERE store_id='{SID}'")
-        st.download_button(f"📥 {tbl} Download (CSV)", df.to_csv(index=False).encode('utf-8'), file_name=f"{tbl}.csv", use_container_width=True)
+        st.download_button(f"📥 {tbl} Download (CSV)", df.to_csv(index=False).encode('utf-8'), file_name=f"{tbl}_{date.today()}.csv", use_container_width=True)
+    st.caption("Tip: Is Excel file ko WhatsApp pe khud ko bhej do, taake wo hamesha safe rahe.")
