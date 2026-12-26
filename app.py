@@ -275,8 +275,26 @@ elif menu == "🛒 Sale":
                 exec_sql("INSERT INTO udhaar (date,customer,amount,status,store_id) VALUES (%s,%s,%s,'Pending',%s)", (str(date.today()), cust, total, SID))
             st.success("Sale ho gayi!")
             st.rerun()
-    st.subheader("Aaj Ki Sales")
-    st.dataframe(read_sql(f"SELECT * FROM sales WHERE date='{date.today()}' AND store_id='{SID}' ORDER BY id DESC"), use_container_width=True, hide_index=True)
+        st.subheader("Aaj Ki Sales")
+    sales_df = read_sql(f"SELECT * FROM sales WHERE date='{date.today()}' AND store_id='{SID}' ORDER BY id DESC")
+    st.dataframe(sales_df, use_container_width=True, hide_index=True)
+    if len(sales_df) > 0:
+        st.subheader("✏️ Sale Edit / Delete")
+        sel_sale = st.selectbox("Kis Sale Ko Theek Karna Hai?", sales_df['id'].tolist(), format_func=lambda x: f"{sales_df[sales_df['id']==x].iloc[0]['item']} - Qty: {sales_df[sales_df['id']==x].iloc[0]['qty']} - Rs {sales_df[sales_df['id']==x].iloc[0]['total']}")
+        srow = sales_df[sales_df['id'] == sel_sale].iloc[0]
+        st.caption(f"Sale: {srow['item']} | Customer: {srow['customer']} | Payment: {srow['payment']}")
+        b1, b2 = st.columns(2)
+        if b1.button("🗑️ Sale Delete Karo - Stock Wapis Hoga", use_container_width=True):
+            exec_sql("UPDATE stock SET qty=qty+%s WHERE name=%s AND store_id=%s", (float(srow['qty']), srow['item'], SID))
+            exec_sql("DELETE FROM sales WHERE id=%s AND store_id=%s", (int(sel_sale), SID))
+            if srow['payment'] == "Udhaar" and srow['customer']:
+                exec_sql("DELETE FROM udhaar WHERE customer=%s AND amount=%s AND store_id=%s AND date=%s", (srow['customer'], float(srow['total']), SID, str(srow['date'])))
+            st.warning("Sale delete ho gayi, Stock wapis aa gaya!")
+            st.rerun()
+        if b2.button("❌ Sirf Sale Delete Karo - Stock Wapis Nahi Hoga", use_container_width=True):
+            exec_sql("DELETE FROM sales WHERE id=%s AND store_id=%s", (int(sel_sale), SID))
+            st.warning("Sale delete ho gayi!")
+            st.rerun()
 elif menu == "📦 Purchase":
     st.header("📦 Purchase")
     with st.form("pur"):
@@ -289,8 +307,20 @@ elif menu == "📦 Purchase":
             exec_sql("UPDATE stock SET qty=qty+%s WHERE name=%s AND store_id=%s", (qty, item, SID))
             st.success("Save ho gaya!")
             st.rerun()
-    df_p = read_sql(f"SELECT * FROM purchase WHERE store_id='{SID}' ORDER BY id DESC LIMIT 50")
-    st.dataframe(df_p, use_container_width=True, hide_index=True)
+        if len(df_p) > 0:
+        st.subheader("✏️ Purchase Edit / Delete")
+        sel_pur = st.selectbox("Kis Purchase Ko Theek Karna Hai?", df_p['id'].tolist(), format_func=lambda x: f"{df_p[df_p['id']==x].iloc[0]['item']} - Qty: {df_p[df_p['id']==x].iloc[0]['qty']} - Rs {df_p[df_p['id']==x].iloc[0]['total']}")
+        prow = df_p[df_p['id'] == sel_pur].iloc[0]
+        b1, b2 = st.columns(2)
+        if b1.button("🗑️ Purchase Delete Karo - Stock Kam Hoga", use_container_width=True):
+            exec_sql("UPDATE stock SET qty=qty-%s WHERE name=%s AND store_id=%s", (float(prow['qty']), prow['item'], SID))
+            exec_sql("DELETE FROM purchase WHERE id=%s AND store_id=%s", (int(sel_pur), SID))
+            st.warning("Purchase delete ho gayi, Stock kam ho gaya!")
+            st.rerun()
+        if b2.button("❌ Sirf Purchase Delete Karo", use_container_width=True):
+            exec_sql("DELETE FROM purchase WHERE id=%s AND store_id=%s", (int(sel_pur), SID))
+            st.warning("Purchase delete ho gayi!")
+            st.rerun()
 elif menu == "📒 Udhaar":
     st.header("📒 Udhaar Khata")
     with st.expander("➕ Naya Udhaar Add Karo", expanded=True):
