@@ -7,32 +7,10 @@ import psycopg2.extras
 
 st.set_page_config(page_title="MediStore Pro", layout="wide", page_icon="💊", initial_sidebar_state="auto")
 
-st.markdown("""
-<style>
-/* 1. Fork / Deploy / 3-dot Menu / Footer - SAB CHUPAO */
-#MainMenu {visibility: hidden !important; display: none !important;}
-footer {visibility: hidden !important; display: none !important;}
-.stDeployButton {display: none !important;}
-[data-testid="stToolbar"] {display: none !important;}
-[data-testid="stAppDeployButton"] {display: none !important;}
-[data-testid="stDecoration"] {display: none !important;}
-[data-testid="stStatusWidget"] {display: none !important;}
-
-/* 2. Menu wala button (Hamburger) - ISKO WAPIS LAO, YE CHUPANA NAHI */
-header {visibility: visible !important;}
-[data-testid="collapsedControl"] {display: flex !important; visibility: visible !important; color: #000 !important; z-index: 1000001 !important; top: 0.5rem !important; left: 0.5rem !important;}
-[data-testid="stSidebarCollapsedControl"] {display: flex !important; visibility: visible !important;}
-
-/* 3. Mobile pe saaf - card katna band */
-@media (max-width: 768px) {
-    .block-container {padding-top: 3rem !important; padding-left: 0.8rem !important; padding-right: 0.8rem !important; padding-bottom: 5rem !important;}
-    h1 {font-size: 22px !important;}
-    .stButton button {width: 100% !important; height: 48px !important; font-size: 16px !important; border-radius: 10px !important;}
-}
-.stButton button {border-radius: 10px; font-weight: bold;}
-div[data-testid="stMetric"] {background: #f8f9fa; padding: 12px; border-radius: 12px; border: 1px solid #e0e0e0;}
-</style>
-""", unsafe_allow_html=True)
+st.markdown("""<style>
+#MainMenu {visibility: hidden;}
+footer {visibility: hidden;}
+</style>""", unsafe_allow_html=True)
 
 def get_conn():
     db_url = None
