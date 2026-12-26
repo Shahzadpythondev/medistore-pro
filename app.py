@@ -7,16 +7,8 @@ import psycopg2.extras
 
 st.set_page_config(page_title="MediStore Pro", layout="wide", page_icon="💊", initial_sidebar_state="auto")
 st.markdown("""<style>
-/* Sirf neeche wale 2 button chupao - Fork aur App Menu */
-[data-testid="stAppDeployButton"] {display: none !important;}
-.stAppDeployButton {display: none !important;}
-[data-testid="stStatusWidget"] {display: none !important;}
-[data-testid="stToolbar"] {display: none !important;}
-#MainMenu {visibility: hidden !important;}
-footer {visibility: hidden !important;}
-/* Menu wala button - isko kabhi mat chupao, isko zabardasti dikhao */
-[data-testid="collapsedControl"] {display: flex !important; visibility: visible !important; opacity: 1 !important;}
-header {visibility: visible !important;}
+#MainMenu {visibility: hidden;}
+footer {visibility: hidden;}
 </style>""", unsafe_allow_html=True)
 def get_conn():
     db_url = None
