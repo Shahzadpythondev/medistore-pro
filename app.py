@@ -6,16 +6,10 @@ import psycopg2
 import psycopg2.extras
 st.set_page_config(page_title="MediStore Pro", layout="wide", page_icon="💊", initial_sidebar_state="auto")
 st.markdown("""<style>
-#MainMenu {visibility: hidden !important;}
-footer {visibility: hidden !important;}
-[data-testid="stAppDeployButton"] {display: none !important;}
-.stAppDeployButton {display: none !important;}
-[data-testid="stStatusWidget"] {display: none !important;}
-[data-testid="stToolbar"] {display: none !important;}
-[data-testid="collapsedControl"] {display: flex !important; visibility: visible !important;}
-header {visibility: visible !important;}
-.login-title {text-align: center; font-size: 32px; font-weight: 800; color: #0f5132; margin: 0;}
-.login-sub {text-align: center; color: #666; font-size: 14px; margin-top: 6px; margin-bottom: 18px;}
+#MainMenu {visibility: hidden;}
+footer {visibility: hidden;}
+.login-title {text-align: center; font-size: 32px; font-weight: 800; color: white; margin: 0;}
+.login-sub {text-align: center; color: #e0f2e7; font-size: 14px; margin-top: 6px; margin-bottom: 18px;}
 [data-testid="stSidebar"] {background: linear-gradient(180deg, #0f5132 0%, #0b3d26 100%) !important;}
 [data-testid="stSidebar"] * {color: white !important;}
 [data-testid="stSidebar"] [data-testid="stRadio"] label {background: rgba(255,255,255,0.08) !important; padding: 10px 12px !important; border-radius: 10px !important; margin-bottom: 6px !important; border: 1px solid rgba(255,255,255,0.10) !important;}
@@ -74,7 +68,7 @@ if "logged_in" not in st.session_state:
     st.session_state.store_id = ""
     st.session_state.username = ""
 if not st.session_state.logged_in:
-    st.markdown("<div style='text-align:center; padding-top:20px;'><div style='font-size:52px;'>💊</div><div class='login-title'>MediStore Pro</div><div class='login-sub'>Medical Store Ka Complete Hisab - Easy & Safe</div></div>", unsafe_allow_html=True)
+    st.markdown("<div style='text-align:center; padding:30px 10px; background: linear-gradient(135deg, #0f5132, #198754); border-radius: 18px;'><div style='font-size:52px;'>💊</div><div class='login-title'>MediStore Pro</div><div class='login-sub'>Medical Store Ka Complete Hisab - Easy & Safe</div></div>", unsafe_allow_html=True)
     col1, col2, col3 = st.columns([1,2,1])
     with col2:
         with st.container(border=True):
