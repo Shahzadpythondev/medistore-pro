@@ -17,7 +17,6 @@ footer {visibility: hidden !important; display: none !important;}
 [data-testid="stAppDeployButton"] {display: none !important;}
 [data-testid="stDecoration"] {display: none !important;}
 [data-testid="stStatusWidget"] {display: none !important;}
-div[data-testid="stAppViewContainer"] > div:last-child {display: none !important;}
 
 /* 2. Menu wala button (Hamburger) - ISKO WAPIS LAO, YE CHUPANA NAHI */
 header {visibility: visible !important;}
