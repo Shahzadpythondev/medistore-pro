@@ -308,10 +308,10 @@ elif menu == "📦 Purchase":
             st.success("Save ho gaya!")
             st.rerun()
         if len(df_p) > 0:
-        st.subheader("✏️ Purchase Edit / Delete")
-        sel_pur = st.selectbox("Kis Purchase Ko Theek Karna Hai?", df_p['id'].tolist(), format_func=lambda x: f"{df_p[df_p['id']==x].iloc[0]['item']} - Qty: {df_p[df_p['id']==x].iloc[0]['qty']} - Rs {df_p[df_p['id']==x].iloc[0]['total']}")
-        prow = df_p[df_p['id'] == sel_pur].iloc[0]
-        b1, b2 = st.columns(2)
+            st.subheader("✏️ Purchase Edit / Delete")
+            sel_pur = st.selectbox(...)
+            prow = df_p[df_p['id'] == sel_pur].iloc[0]
+            b1, b2 = st.columns(2)
         if b1.button("🗑️ Purchase Delete Karo - Stock Kam Hoga", use_container_width=True):
             exec_sql("UPDATE stock SET qty=qty-%s WHERE name=%s AND store_id=%s", (float(prow['qty']), prow['item'], SID))
             exec_sql("DELETE FROM purchase WHERE id=%s AND store_id=%s", (int(sel_pur), SID))
