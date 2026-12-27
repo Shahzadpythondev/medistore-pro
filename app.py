@@ -61,7 +61,7 @@ def fetchall(sql, params=None):
         return c.fetchall()
     except Exception:
         return []
-
+    
 def exec_sql(sql, params=None):
     q(sql, params)
 
@@ -157,7 +157,7 @@ if menu == "🛡️ Admin Panel":
                         exec_sql("INSERT INTO users (username,password,role,store_id) VALUES (%s,%s,'store',%s)", (nu.strip(), np.strip(), nu.strip()))
                         exec_sql("INSERT INTO settings (store_name,owner,phone,address,status,expiry_date,store_id) VALUES (%s,%s,%s,'Main Bazaar','Active',%s,%s)", (nname, nowner, nphone, str(date.today()+timedelta(days=30)), nu.strip()))
                         st.success(f"Ho gaya! Login: {nu.strip()} / {np.strip()}")
-                        st.rerun()
+                        
                 else:
                     st.error("Username, Password aur Store Naam zaroori hai")
     st.subheader("Kisi Bhi Store Ko Active / Inactive Karo")
@@ -168,7 +168,7 @@ if menu == "🛡️ Admin Panel":
         if b1.button("✅ Active Kar Do", use_container_width=True):
             exec_sql("UPDATE settings SET status='Active' WHERE store_id=%s", (sel_store,))
             st.success("Active ho gaya!")
-            st.rerun()
+            
         if b2.button("⛔ Inactive Kar Do", use_container_width=True):
             exec_sql("UPDATE settings SET status='Inactive' WHERE store_id=%s", (sel_store,))
             st.warning("Inactive ho gaya!")
@@ -253,7 +253,7 @@ elif menu == "💊 Stock":
                 if name:
                     exec_sql("INSERT INTO stock (name,company,batch,qty,buy_price,sell_price,expiry,barcode,store_id) VALUES (%s,%s,%s,%s,%s,%s,%s,'',%s)", (name, company, batch, qty, buy, sell, str(expiry), SID))
                     st.success("Add ho gayi!")
-                    st.rerun()
+                    
     search = st.text_input("🔍 Search...")
     df = read_sql(f"SELECT * FROM stock WHERE store_id='{SID}' AND name ILIKE '%{search}%'")
     st.dataframe(df, use_container_width=True, hide_index=True)
@@ -269,7 +269,7 @@ elif menu == "💊 Stock":
         if b1.button("✅ Stock Edit Karo", use_container_width=True):
             exec_sql("UPDATE stock SET qty=%s, sell_price=%s, buy_price=%s WHERE id=%s AND store_id=%s", (new_qty, new_sell, new_buy, int(sel_id), SID))
             st.success("Stock theek ho gaya!")
-            st.rerun()
+            
         if b2.button("🗑️ Stock Delete Karo", use_container_width=True):
             exec_sql("DELETE FROM stock WHERE id=%s AND store_id=%s", (int(sel_id), SID))
             st.warning("Stock delete ho gaya!")
@@ -295,7 +295,7 @@ elif menu == "🛒 Sale":
             if pay == "Udhaar" and cust:
                 exec_sql("INSERT INTO udhaar (date,customer,amount,status,store_id) VALUES (%s,%s,%s,'Pending',%s)", (str(date.today()), cust, total, SID))
             st.success("Sale ho gayi!")
-            st.rerun()
+            
     st.subheader("Aaj Ki Sales")
     sales_df = read_sql(f"SELECT * FROM sales WHERE date='{date.today()}' AND store_id='{SID}' ORDER BY id DESC")
     st.dataframe(sales_df, use_container_width=True, hide_index=True)
@@ -334,7 +334,7 @@ elif menu == "📦 Purchase":
                 per_price = float(total) / float(qty) if float(qty) > 0 else 0
                 exec_sql("INSERT INTO stock (name,company,batch,qty,buy_price,sell_price,expiry,barcode,store_id) VALUES (%s,'','',%s,%s,%s,%s,'',%s)", (item, qty, per_price, per_price, str(date.today()+timedelta(days=365)), SID))
             st.success("Save ho gaya!")
-            st.rerun()
+            
     df_p = read_sql(f"SELECT * FROM purchase WHERE store_id='{SID}' ORDER BY id DESC LIMIT 50")
     st.dataframe(df_p, use_container_width=True, hide_index=True)
     if len(df_p) > 0:
@@ -375,7 +375,7 @@ elif menu == "📒 Udhaar":
                 if cust_name and amt > 0:
                     exec_sql("INSERT INTO udhaar (date,customer,amount,status,store_id) VALUES (%s,%s,%s,'Pending',%s)", (str(date.today()), cust_name, amt, SID))
                     st.success("Add ho gaya!")
-                    st.rerun()
+                    
     df = read_sql(f"SELECT * FROM udhaar WHERE status='Pending' AND store_id='{SID}' ORDER BY id DESC")
     st.dataframe(df, use_container_width=True, hide_index=True)
     if len(df) > 0:
@@ -390,11 +390,11 @@ elif menu == "📒 Udhaar":
         if b1.button("✅ Udhaar Edit Karo", use_container_width=True):
             exec_sql("UPDATE udhaar SET customer=%s, amount=%s WHERE id=%s AND store_id=%s", (new_u_cust, float(new_u_amt), int(uid), SID))
             st.success("Udhaar theek ho gaya!")
-            st.rerun()
+            
         if b2.button("💰 Clear Kar Do", use_container_width=True):
             exec_sql("UPDATE udhaar SET status='Paid' WHERE id=%s AND store_id=%s", (int(uid), SID))
             st.success("Clear ho gaya!")
-            st.rerun()
+            
         if b3.button("🗑️ Delete Kar Do", use_container_width=True):
             exec_sql("DELETE FROM udhaar WHERE id=%s AND store_id=%s", (int(uid), SID))
             st.warning("Delete ho gaya!")
@@ -460,7 +460,7 @@ elif menu == "⚙️ Store Setting":
         if st.form_submit_button("Save Karo", use_container_width=True):
             exec_sql("UPDATE settings SET store_name=%s, owner=%s, phone=%s, address=%s WHERE store_id=%s", (nn, oo, pp, aa, SID))
             st.success("Ho gaya!")
-            st.rerun()
+            
 
 elif menu == "💾 Backup":
     st.header("💾 Backup - Apna Data Safe Karo")
