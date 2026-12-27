@@ -328,7 +328,8 @@ elif menu == "📦 Purchase":
             exec_sql("INSERT INTO purchase (date,item,qty,total,supplier,store_id) VALUES (%s,%s,%s,%s,%s,%s)", (str(date.today()), item, qty, total, supp, SID))
             old_stock = fetchone("SELECT * FROM stock WHERE name=%s AND store_id=%s", (item, SID))
             if old_stock:
-                exec_sql("UPDATE stock SET qty=qty+%s WHERE name=%s AND store_id=%s", (qty, item, SID))
+                per_price = float(total) / float(qty) if float(qty) > 0 else 0
+                exec_sql("UPDATE stock SET qty=qty+%s, buy_price=%s WHERE name=%s AND store_id=%s", (qty, per_price, item, SID))
             else:
                 per_price = float(total) / float(qty) if float(qty) > 0 else 0
                 exec_sql("INSERT INTO stock (name,company,batch,qty,buy_price,sell_price,expiry,barcode,store_id) VALUES (%s,'','',%s,%s,%s,%s,'',%s)", (item, qty, per_price, per_price, str(date.today()+timedelta(days=365)), SID))
@@ -348,7 +349,7 @@ elif menu == "📦 Purchase":
         b1, b2, b3 = st.columns(3)
         if b1.button("✅ Purchase Edit Karo", use_container_width=True):
             diff_qty = float(new_p_qty) - float(prow['qty'])
-            exec_sql("UPDATE purchase SET qty=%s, total=%s, supplier=%s WHERE id=%s AND store_id=%s", (float(new_p_qty), float(new_p_total), new_p_supp, int(sel_pur), SID))
+            exec_sql("UPDATE purchase SET qty=%s, total=%s, supplier=%s WHERE id=%s AND store_id=%s", (float(new_p_qty), float(new_p_total), new_p_supp, sel_pur, SID))
             exec_sql("UPDATE stock SET qty=qty+%s WHERE name=%s AND store_id=%s", (diff_qty, prow['item'], SID))
             st.success("Purchase theek ho gayi, Stock bhi update ho gaya!")
             st.rerun()
