@@ -326,7 +326,12 @@ elif menu == "📦 Purchase":
         supp = st.text_input("Supplier")
         if st.form_submit_button("Save Karo", use_container_width=True):
             exec_sql("INSERT INTO purchase (date,item,qty,total,supplier,store_id) VALUES (%s,%s,%s,%s,%s,%s)", (str(date.today()), item, qty, total, supp, SID))
-            exec_sql("UPDATE stock SET qty=qty+%s WHERE name=%s AND store_id=%s", (qty, item, SID))
+            old_stock = fetchone("SELECT * FROM stock WHERE name=%s AND store_id=%s", (item, SID))
+            if old_stock:
+                exec_sql("UPDATE stock SET qty=qty+%s WHERE name=%s AND store_id=%s", (qty, item, SID))
+            else:
+                per_price = float(total) / float(qty) if float(qty) > 0 else 0
+                exec_sql("INSERT INTO stock (name,company,batch,qty,buy_price,sell_price,expiry,barcode,store_id) VALUES (%s,'','',%s,%s,%s,%s,'',%s)", (item, qty, per_price, per_price, str(date.today()+timedelta(days=365)), SID))
             st.success("Save ho gaya!")
             st.rerun()
     df_p = read_sql(f"SELECT * FROM purchase WHERE store_id='{SID}' ORDER BY id DESC LIMIT 50")
