@@ -353,7 +353,6 @@ elif menu == "📦 Purchase":
             exec_sql("UPDATE purchase SET qty=%s, total=%s, supplier=%s WHERE id=%s AND store_id=%s", (float(new_p_qty), float(new_p_total), new_p_supp, sel_pur, SID))
             exec_sql("UPDATE stock SET qty=qty+%s, buy_price=%s WHERE name=%s AND store_id=%s", (diff_qty, new_per_price, prow['item'], SID))
             st.success("Purchase theek ho gayi, Stock bhi update ho gaya!")
-        st.rerun()
         
         if b2.button("🗑️ Purchase Delete Karo - Stock Kam Hoga", use_container_width=True):
             exec_sql("UPDATE stock SET qty=qty-%s WHERE name=%s AND store_id=%s", (float(prow['qty']), prow['item'], SID))
