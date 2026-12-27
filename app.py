@@ -4,7 +4,9 @@ from datetime import date, timedelta
 import os
 import psycopg2
 import psycopg2.extras
+
 st.set_page_config(page_title="MediStore Pro", layout="wide", page_icon="💊", initial_sidebar_state="auto")
+
 st.markdown("""<style>
 #MainMenu {visibility: hidden;}
 footer {visibility: hidden;}
@@ -18,6 +20,7 @@ footer {visibility: hidden;}
 [data-testid="stSidebar"] button {background: #ff4d4d !important; color: white !important; border: none !important; border-radius: 10px !important; font-weight: 700 !important;}
 @media (max-width: 768px) {.block-container {padding-top: 3rem !important; padding-left: 0.8rem !important; padding-right: 0.8rem !important; padding-bottom: 5rem !important;}}
 </style>""", unsafe_allow_html=True)
+
 def get_conn():
     db_url = None
     try:
@@ -30,6 +33,7 @@ def get_conn():
     conn = psycopg2.connect(db_url)
     conn.autocommit = True
     return conn
+
 conn = get_conn()
 cur = conn.cursor()
 cur.execute("CREATE TABLE IF NOT EXISTS settings (id BIGSERIAL PRIMARY KEY, store_name TEXT, owner TEXT, phone TEXT, address TEXT, status TEXT DEFAULT 'Active', expiry_date TEXT, store_id TEXT)")
@@ -38,35 +42,44 @@ cur.execute("CREATE TABLE IF NOT EXISTS sales (id BIGSERIAL PRIMARY KEY, date DA
 cur.execute("CREATE TABLE IF NOT EXISTS purchase (id BIGSERIAL PRIMARY KEY, date DATE, item TEXT, qty DOUBLE PRECISION, total DOUBLE PRECISION, supplier TEXT, store_id TEXT)")
 cur.execute("CREATE TABLE IF NOT EXISTS udhaar (id BIGSERIAL PRIMARY KEY, date DATE, customer TEXT, amount DOUBLE PRECISION, status TEXT, store_id TEXT)")
 cur.execute("CREATE TABLE IF NOT EXISTS users (id BIGSERIAL PRIMARY KEY, username TEXT UNIQUE, password TEXT, role TEXT, store_id TEXT)")
+
 def q(sql, params=None):
     c = conn.cursor(cursor_factory=psycopg2.extras.DictCursor)
     c.execute(sql, params or ())
     return c
+
 def fetchone(sql, params=None):
     c = q(sql, params)
     try:
         return c.fetchone()
     except Exception:
         return None
+
 def fetchall(sql, params=None):
     c = q(sql, params)
     try:
         return c.fetchall()
     except Exception:
         return []
+
 def exec_sql(sql, params=None):
     q(sql, params)
+
 def read_sql(sql, conn_arg=None):
     return pd.read_sql(sql, conn)
+
 if not fetchone("SELECT * FROM users WHERE username='admin'"):
     exec_sql("INSERT INTO users (username,password,role,store_id) VALUES ('admin','admin123','admin','admin')")
+
 if not fetchone("SELECT * FROM settings WHERE store_id='admin'"):
     exec_sql("INSERT INTO settings (store_name,owner,phone,address,status,expiry_date,store_id) VALUES ('Meri Medical Store','Shahzad','0300-0000000','Main Bazaar','Active',%s,'admin')", (str(date.today()+timedelta(days=30)),))
+
 if "logged_in" not in st.session_state:
     st.session_state.logged_in = False
     st.session_state.role = ""
     st.session_state.store_id = ""
     st.session_state.username = ""
+
 if not st.session_state.logged_in:
     st.markdown("<div style='text-align:center; padding:30px 10px; background: linear-gradient(135deg, #0f5132, #198754); border-radius: 18px;'><div style='font-size:52px;'>💊</div><div class='login-title'>MediStore Pro</div><div class='login-sub'>Medical Store Ka Complete Hisab - Easy & Safe</div></div>", unsafe_allow_html=True)
     col1, col2, col3 = st.columns([1,2,1])
@@ -85,20 +98,24 @@ if not st.session_state.logged_in:
                     st.rerun()
                 else:
                     st.error("Username ya Password ghalat hai!")
-        st.markdown("<p style='text-align:center; color:#999; font-size:12px; margin-top:14px;'>Made by Mr Shahzad | MediStore Pro<br>Support: 0347-1885780</p>", unsafe_allow_html=True)
+    st.markdown("<p style='text-align:center; color:#999; font-size:12px; margin-top:14px;'>Made by Mr Shahzad | MediStore Pro<br>Support: 0347-1885780</p>", unsafe_allow_html=True)
     st.stop()
+
 SID = st.session_state.store_id
 s = fetchone("SELECT * FROM settings WHERE store_id=%s", (SID,))
 if not s:
     exec_sql("INSERT INTO settings (store_name,owner,phone,address,status,expiry_date,store_id) VALUES (%s,%s,%s,%s,'Active',%s,%s)", (f"{SID} Store", SID, "0300-0000000", "Main Bazaar", str(date.today()+timedelta(days=30)), SID))
     s = fetchone("SELECT * FROM settings WHERE store_id=%s", (SID,))
+
 STORE_NAME, OWNER, PHONE, ADDRESS, STATUS, EXP_DATE = s[1], s[2], s[3], s[4], s[5], s[6]
+
 if st.session_state.role == "store" and STATUS == "Inactive":
     st.error("⛔ Aapka Account Inactive Hai. Admin se rabta karen.")
     if st.button("Logout"):
         st.session_state.logged_in = False
         st.rerun()
     st.stop()
+
 st.sidebar.title(f"💊 {STORE_NAME}")
 st.sidebar.caption(f"{OWNER} | {PHONE} | Role: {st.session_state.role.upper()}")
 if st.session_state.role == "admin":
@@ -110,6 +127,7 @@ st.sidebar.caption("Made by Mr Shahzad 💊")
 if st.sidebar.button("🚪 Logout"):
     st.session_state.logged_in = False
     st.rerun()
+
 if menu == "🛡️ Admin Panel":
     st.title("🛡️ Admin Panel - Shahzad Bhai")
     st.info("Yahan se tum saare stores ko control karoge.")
@@ -163,6 +181,7 @@ if menu == "🛡️ Admin Panel":
             if new_pass:
                 exec_sql("UPDATE users SET password=%s WHERE username=%s", (new_pass, ch_user))
                 st.success(f"{ch_user} ka password change ho gaya!")
+
 if menu == "🏠 Dashboard":
     st.markdown(f"""<div style="background: linear-gradient(90deg, #0f5132, #198754); padding: 18px 20px; border-radius: 14px; color: white;"><h2 style="margin:0; color:white;">💊 {STORE_NAME}</h2><p style="margin:4px 0 0 0; opacity:0.9; font-size:14px;">{OWNER} &nbsp;|&nbsp; {PHONE} &nbsp;|&nbsp; {ADDRESS} &nbsp;|&nbsp; 📅 {date.today().strftime('%d %B %Y')}</p></div>""", unsafe_allow_html=True)
     st.write("")
@@ -216,6 +235,7 @@ if menu == "🏠 Dashboard":
         else:
             st.success("Koi dawai expire nahi ho rahi.")
     st.caption("Made by Mr Shahzad | MediStore Pro - Support: 0347-1885780")
+
 elif menu == "💊 Stock":
     st.header("💊 Stock")
     with st.expander("➕ Nayi Dawai Add Karo", expanded=False):
@@ -254,6 +274,7 @@ elif menu == "💊 Stock":
             exec_sql("DELETE FROM stock WHERE id=%s AND store_id=%s", (int(sel_id), SID))
             st.warning("Stock delete ho gaya!")
             st.rerun()
+
 elif menu == "🛒 Sale":
     st.header("🛒 Sale / Billing")
     df = read_sql(f"SELECT * FROM stock WHERE qty > 0 AND store_id='{SID}'")
@@ -275,7 +296,7 @@ elif menu == "🛒 Sale":
                 exec_sql("INSERT INTO udhaar (date,customer,amount,status,store_id) VALUES (%s,%s,%s,'Pending',%s)", (str(date.today()), cust, total, SID))
             st.success("Sale ho gayi!")
             st.rerun()
-        st.subheader("Aaj Ki Sales")
+    st.subheader("Aaj Ki Sales")
     sales_df = read_sql(f"SELECT * FROM sales WHERE date='{date.today()}' AND store_id='{SID}' ORDER BY id DESC")
     st.dataframe(sales_df, use_container_width=True, hide_index=True)
     if len(sales_df) > 0:
@@ -295,6 +316,7 @@ elif menu == "🛒 Sale":
             exec_sql("DELETE FROM sales WHERE id=%s AND store_id=%s", (int(sel_sale), SID))
             st.warning("Sale delete ho gayi!")
             st.rerun()
+
 elif menu == "📦 Purchase":
     st.header("📦 Purchase")
     with st.form("pur"):
@@ -311,17 +333,30 @@ elif menu == "📦 Purchase":
     st.dataframe(df_p, use_container_width=True, hide_index=True)
     if len(df_p) > 0:
         st.subheader("✏️ Purchase Edit / Delete")
-        sel_pur = st.selectbox("Kis Purchase Ko Theek Karna Hai?", df_p['id'].tolist(), format_func=lambda x: f"{df_p[df_p['id']==x].iloc[0]['item']} - Qty: {df_p[df_p['id']==x].iloc[0]['qty']} - Rs {df_p[df_p['id']==x].iloc[0]['total']}")
+        sel_pur = st.selectbox("Kis Purchase Ko Theek Karna Hai?", df_p['id'].tolist(), format_func=lambda x: f"{df_p[df_p['id']==x].iloc[0]['item']} - Qty: {df_p[df_p['id']==x].iloc[0]['qty']} - Rs {df_p[df_p['id']==x].iloc[0]['total']} - {df_p[df_p['id']==x].iloc[0]['supplier']}")
         prow = df_p[df_p['id'] == sel_pur].iloc[0]
-        b1, b2 = st.columns(2)
-        if b1.button("🗑️ Purchase Delete Karo - Stock Kam Hoga", use_container_width=True):
+        st.caption(f"Purchase: {prow['item']} | Supplier: {prow['supplier']} | Date: {prow['date']}")
+        c1, c2, c3 = st.columns(3)
+        new_p_qty = c1.number_input("Nayi Quantity", value=float(prow['qty']), min_value=0.0, step=1.0)
+        new_p_total = c2.number_input("Naya Total Bill", value=float(prow['total']), min_value=0.0)
+        new_p_supp = c3.text_input("Naya Supplier", value=str(prow['supplier'] if prow['supplier'] else ""))
+        b1, b2, b3 = st.columns(3)
+        if b1.button("✅ Purchase Edit Karo", use_container_width=True):
+            diff_qty = float(new_p_qty) - float(prow['qty'])
+            exec_sql("UPDATE purchase SET qty=%s, total=%s, supplier=%s WHERE id=%s AND store_id=%s", (float(new_p_qty), float(new_p_total), new_p_supp, int(sel_pur), SID))
+            exec_sql("UPDATE stock SET qty=qty+%s WHERE name=%s AND store_id=%s", (diff_qty, prow['item'], SID))
+            st.success("Purchase theek ho gayi, Stock bhi update ho gaya!")
+            st.rerun()
+        if b2.button("🗑️ Purchase Delete Karo - Stock Kam Hoga", use_container_width=True):
             exec_sql("UPDATE stock SET qty=qty-%s WHERE name=%s AND store_id=%s", (float(prow['qty']), prow['item'], SID))
             exec_sql("DELETE FROM purchase WHERE id=%s AND store_id=%s", (int(sel_pur), SID))
             st.warning("Purchase delete ho gayi, Stock kam ho gaya!")
             st.rerun()
-        if b2.button("❌ Sirf Purchase Delete Karo", use_container_width=True):
+        if b3.button("❌ Sirf Purchase Delete Karo", use_container_width=True):
             exec_sql("DELETE FROM purchase WHERE id=%s AND store_id=%s", (int(sel_pur), SID))
             st.warning("Purchase delete ho gayi!")
+            st.rerun()
+
 elif menu == "📒 Udhaar":
     st.header("📒 Udhaar Khata")
     with st.expander("➕ Naya Udhaar Add Karo", expanded=True):
@@ -337,17 +372,27 @@ elif menu == "📒 Udhaar":
     df = read_sql(f"SELECT * FROM udhaar WHERE status='Pending' AND store_id='{SID}' ORDER BY id DESC")
     st.dataframe(df, use_container_width=True, hide_index=True)
     if len(df) > 0:
+        st.subheader("✏️ Udhaar Edit / Delete")
         st.metric("Total Udhaar Baqi", f"Rs {df['amount'].sum():,.0f}")
         uid = st.selectbox("Kis Ka Udhaar Theek Karna Hai?", df['id'].tolist(), format_func=lambda x: f"{df[df['id']==x].iloc[0]['customer']} - Rs {df[df['id']==x].iloc[0]['amount']}")
-        b1, b2 = st.columns(2)
-        if b1.button("💰 Clear Kar Do", use_container_width=True):
+        urow = df[df['id'] == uid].iloc[0]
+        c1, c2 = st.columns(2)
+        new_u_cust = c1.text_input("Naya Customer Naam", value=str(urow['customer']))
+        new_u_amt = c2.number_input("Nayi Amount", value=float(urow['amount']), min_value=0.0)
+        b1, b2, b3 = st.columns(3)
+        if b1.button("✅ Udhaar Edit Karo", use_container_width=True):
+            exec_sql("UPDATE udhaar SET customer=%s, amount=%s WHERE id=%s AND store_id=%s", (new_u_cust, float(new_u_amt), int(uid), SID))
+            st.success("Udhaar theek ho gaya!")
+            st.rerun()
+        if b2.button("💰 Clear Kar Do", use_container_width=True):
             exec_sql("UPDATE udhaar SET status='Paid' WHERE id=%s AND store_id=%s", (int(uid), SID))
             st.success("Clear ho gaya!")
             st.rerun()
-        if b2.button("🗑️ Delete Kar Do", use_container_width=True):
+        if b3.button("🗑️ Delete Kar Do", use_container_width=True):
             exec_sql("DELETE FROM udhaar WHERE id=%s AND store_id=%s", (int(uid), SID))
             st.warning("Delete ho gaya!")
             st.rerun()
+
 elif menu == "📊 Report":
     st.header("📊 Report")
     report_type = st.radio("Report Kis Tarah Chahiye?", ["Monthly", "Yearly"], horizontal=True)
@@ -397,6 +442,7 @@ elif menu == "📊 Report":
         pdf.cell(0, 7, "Generated by MediStore Pro - Thanks!", ln=True, align='C')
         pdf_bytes = bytes(pdf.output(dest='S'))
         st.download_button(label="PDF Download Karo", data=pdf_bytes, file_name=f"{report_type}_Report_{period}.pdf", mime="application/pdf")
+
 elif menu == "⚙️ Store Setting":
     st.header("⚙️ Store Setting")
     with st.form("set"):
@@ -408,6 +454,7 @@ elif menu == "⚙️ Store Setting":
             exec_sql("UPDATE settings SET store_name=%s, owner=%s, phone=%s, address=%s WHERE store_id=%s", (nn, oo, pp, aa, SID))
             st.success("Ho gaya!")
             st.rerun()
+
 elif menu == "💾 Backup":
     st.header("💾 Backup - Apna Data Safe Karo")
     st.info("Roz ya Haftay me 1 baar neeche wala button dabao aur file apne Mobile me save kar lo.")
