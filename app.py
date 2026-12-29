@@ -1,12 +1,97 @@
 import os
 import io
+import re
 from datetime import date, timedelta
+
+import bcrypt
 
 import pandas as pd
 import psycopg2
 import psycopg2.extras
 from psycopg2.pool import ThreadedConnectionPool
 import streamlit as st
+
+
+# =========================================================
+# PASSWORD SECURITY
+# =========================================================
+def normalize_username(value):
+    """Username ke andar spaces ko underscore mein badle."""
+    return re.sub(r"\s+", "_", str(value or "").strip())
+
+
+def hash_password(raw_password):
+    """Password ko bcrypt hash mein convert kare."""
+    return bcrypt.hashpw(
+        str(raw_password).encode("utf-8"),
+        bcrypt.gensalt(rounds=12),
+    ).decode("utf-8")
+
+
+def password_matches(raw_password, stored_password):
+    """
+    New bcrypt hashes verify kare.
+    Purane plain-text passwords ko temporary support kare;
+    successful login par unhein bcrypt hash mein upgrade kiya jayega.
+    """
+    if not stored_password:
+        return False
+
+    stored = str(stored_password)
+    if stored.startswith(("$2a$", "$2b$", "$2y$")):
+        try:
+            return bcrypt.checkpw(
+                str(raw_password).encode("utf-8"),
+                stored.encode("utf-8"),
+            )
+        except (ValueError, TypeError):
+            return False
+
+    # Legacy plain-text password compatibility
+    return str(raw_password) == stored
+
+
+def delete_store_completely(store_id):
+    """
+    Selected store ka tamam data ek database transaction mein delete kare.
+    Admin account ko delete karne ki ijazat nahi.
+    """
+    if not store_id or store_id == "admin":
+        raise ValueError("Admin/default store delete nahi kiya ja sakta.")
+
+    pool = get_connection_pool()
+    db_conn = pool.getconn()
+    cursor = None
+    try:
+        cursor = db_conn.cursor()
+        cursor.execute(
+            "SELECT 1 FROM users WHERE store_id=%s AND role='store' LIMIT 1",
+            (store_id,),
+        )
+        if cursor.fetchone() is None:
+            raise ValueError("Selected store account nahi mila.")
+
+        # Har table mein sirf selected store_id ka data delete hoga.
+        for table_name in ("stock", "sales", "purchase", "udhaar"):
+            cursor.execute(
+                f"DELETE FROM {table_name} WHERE store_id=%s",
+                (store_id,),
+            )
+
+        cursor.execute("DELETE FROM settings WHERE store_id=%s", (store_id,))
+        cursor.execute(
+            "DELETE FROM users WHERE store_id=%s AND role='store'",
+            (store_id,),
+        )
+        db_conn.commit()
+    except Exception:
+        db_conn.rollback()
+        raise
+    finally:
+        if cursor is not None:
+            cursor.close()
+        pool.putconn(db_conn)
+
 
 
 # =========================================================
@@ -94,11 +179,20 @@ def run_db_query(sql, params=None, fetch=None):
         cursor.execute(sql, params or ())
 
         if fetch == "one":
-            return cursor.fetchone()
+            result = cursor.fetchone()
+            db_conn.rollback()  # read transaction close
+            return result
         if fetch == "all":
-            return cursor.fetchall()
+            result = cursor.fetchall()
+            db_conn.rollback()  # read transaction close
+            return result
 
-        return cursor.rowcount
+        affected = cursor.rowcount
+        db_conn.commit()
+        return affected
+    except Exception:
+        db_conn.rollback()
+        raise
     finally:
         if cursor is not None:
             cursor.close()
@@ -131,7 +225,12 @@ def read_sql(sql, params=None):
         cursor.execute(sql, params or ())
         rows = cursor.fetchall()
         columns = [description[0] for description in cursor.description]
-        return pd.DataFrame(rows, columns=columns)
+        result = pd.DataFrame(rows, columns=columns)
+        db_conn.rollback()  # read transaction close
+        return result
+    except Exception:
+        db_conn.rollback()
+        raise
     finally:
         if cursor is not None:
             cursor.close()
@@ -192,7 +291,7 @@ def initialize_database():
             cursor.execute(
                 """INSERT INTO users (username, password, role, store_id)
                    VALUES (%s, %s, %s, %s)""",
-                ("admin", "admin123", "admin", "admin"),
+                ("admin", hash_password("admin123"), "admin", "admin"),
             )
 
         cursor.execute("SELECT 1 FROM settings WHERE store_id=%s", ("admin",))
@@ -211,6 +310,10 @@ def initialize_database():
                     "admin",
                 ),
             )
+        db_conn.commit()
+    except Exception:
+        db_conn.rollback()
+        raise
     finally:
         if cursor is not None:
             cursor.close()
@@ -258,12 +361,29 @@ if not st.session_state.logged_in:
             password_input = st.text_input("Password", type="password")
 
             if st.button("Login ➜", use_container_width=True):
+                login_username = normalize_username(username_input)
                 user = fetchone(
-                    """SELECT * FROM users
-                       WHERE username=%s AND password=%s""",
-                    (username_input.strip(), password_input.strip()),
+                    "SELECT * FROM users WHERE username=%s",
+                    (login_username,),
                 )
-                if user:
+                if user and password_matches(password_input, user["password"]):
+                    # Legacy plain-text password ko login par bcrypt mein upgrade kare.
+                    if not str(user["password"]).startswith(("$2a$", "$2b$", "$2y$")):
+                        exec_sql(
+                            "UPDATE users SET password=%s WHERE id=%s",
+                            (hash_password(password_input), user["id"]),
+                        )
+
+                    # Store inactive ho to login session start na ho.
+                    if user["role"] == "store":
+                        account = fetchone(
+                            "SELECT status FROM settings WHERE store_id=%s",
+                            (user["store_id"] or user["username"],),
+                        )
+                        if account and account["status"] == "Inactive":
+                            st.error("⛔ Aapka Account Inactive Hai. Admin se rabta karen.")
+                            st.stop()
+
                     st.session_state.logged_in = True
                     st.session_state.role = user["role"]
                     st.session_state.store_id = user["store_id"] or user["username"]
@@ -362,7 +482,7 @@ if st.sidebar.button("🚪 Logout"):
 # =========================================================
 if menu == "🛡️ Admin Panel":
     st.title("🛡️ Admin Panel - Shahzad Bhai")
-    st.info("Yahan se tum saare stores ko control karoge.")
+    st.info("Yahan se tum saare stores ko control karoge. Passwords database mein bcrypt hashes ki form mein save hote hain.")
 
     c1, c2, c3 = st.columns(3)
     total_sale = fetchone(
@@ -397,68 +517,155 @@ if menu == "🛡️ Admin Panel":
             nphone = st.text_input("Phone")
 
             if st.form_submit_button("✅ Naya Store Banao", use_container_width=True):
-                if nu.strip() and np.strip() and nname.strip():
-                    existing_user = fetchone(
-                        "SELECT 1 FROM users WHERE username=%s",
-                        (nu.strip(),),
-                    )
-                    if existing_user:
-                        st.error("Ye username pehle se hai!")
+                clean_username = normalize_username(nu)
+                clean_password = np
+                clean_store_name = nname.strip()
+
+                if clean_username and clean_password and clean_store_name:
+                    if clean_username.lower() == "admin":
+                        st.error("admin username reserved hai. Doosra username use karein.")
                     else:
-                        exec_sql(
-                            """INSERT INTO users (username, password, role, store_id)
-                               VALUES (%s, %s, 'store', %s)""",
-                            (nu.strip(), np.strip(), nu.strip()),
-                        )
-                        exec_sql(
-                            """INSERT INTO settings
-                               (store_name, owner, phone, address, status, expiry_date, store_id)
-                               VALUES (%s, %s, %s, 'Main Bazaar', 'Active', %s, %s)""",
-                            (
-                                nname,
-                                nowner,
-                                nphone,
-                                str(date.today() + timedelta(days=30)),
-                                nu.strip(),
-                            ),
-                        )
-                        st.success(f"Ho gaya! Login: {nu.strip()} / {np.strip()}")
+                        pool = get_connection_pool()
+                        db_conn = pool.getconn()
+                        cursor = None
+                        try:
+                            cursor = db_conn.cursor()
+                            cursor.execute(
+                                "SELECT 1 FROM users WHERE username=%s",
+                                (clean_username,),
+                            )
+                            if cursor.fetchone():
+                                st.error("Ye username pehle se hai!")
+                            else:
+                                cursor.execute(
+                                    """INSERT INTO users (username, password, role, store_id)
+                                       VALUES (%s, %s, 'store', %s)""",
+                                    (
+                                        clean_username,
+                                        hash_password(clean_password),
+                                        clean_username,
+                                    ),
+                                )
+                                cursor.execute(
+                                    """INSERT INTO settings
+                                       (store_name, owner, phone, address, status, expiry_date, store_id)
+                                       VALUES (%s, %s, %s, 'Main Bazaar', 'Active', %s, %s)""",
+                                    (
+                                        clean_store_name,
+                                        nowner.strip(),
+                                        nphone.strip(),
+                                        str(date.today() + timedelta(days=30)),
+                                        clean_username,
+                                    ),
+                                )
+                                db_conn.commit()
+                                st.success(
+                                    f"Store create ho gaya! Username: {clean_username}"
+                                )
+                                st.rerun()
+                        except psycopg2.IntegrityError:
+                            db_conn.rollback()
+                            st.error("Ye username pehle se maujood hai. Doosra username try karein.")
+                        except Exception as exc:
+                            db_conn.rollback()
+                            st.error(f"Store save nahi ho saka: {exc}")
+                        finally:
+                            if cursor is not None:
+                                cursor.close()
+                            pool.putconn(db_conn)
                 else:
                     st.error("Username, Password aur Store Naam zaroori hai")
 
-    st.subheader("Kisi Bhi Store Ko Active / Inactive Karo")
+    st.subheader("🏪 Store Status - Active / Inactive")
     all_stores = read_sql(
-        """SELECT store_id, store_name, owner, status, expiry_date
-           FROM settings ORDER BY id"""
+        """SELECT s.store_id, s.store_name, s.owner, s.status, s.expiry_date
+           FROM settings s
+           INNER JOIN users u ON u.store_id=s.store_id
+           WHERE u.role='store'
+           ORDER BY s.store_name"""
     )
 
-    if not all_stores.empty:
+    if all_stores.empty:
+        st.info("Abhi koi store account nahi bana.")
+    else:
+        active_stores = all_stores[
+            all_stores["status"].fillna("Active").str.lower() == "active"
+        ]
+        inactive_stores = all_stores[
+            all_stores["status"].fillna("Active").str.lower() != "active"
+        ]
+
+        st.markdown("#### ✅ Active Stores")
+        if active_stores.empty:
+            st.caption("Koi Active Store nahi.")
+        else:
+            st.dataframe(active_stores, use_container_width=True, hide_index=True)
+
+        st.markdown("#### ⛔ Inactive Stores")
+        if inactive_stores.empty:
+            st.caption("Koi Inactive Store nahi.")
+        else:
+            st.dataframe(inactive_stores, use_container_width=True, hide_index=True)
+
         store_lookup = all_stores.set_index("store_id").to_dict("index")
         store_ids = all_stores["store_id"].tolist()
         sel_store = st.selectbox(
-            "Konsa Store?",
+            "Konsa Store Manage Karna Hai?",
             store_ids,
             format_func=lambda value: (
                 f"{store_lookup[value]['store_name']} - {value} - "
                 f"{store_lookup[value]['status']}"
             ),
+            key="admin_manage_store",
         )
+
         b1, b2 = st.columns(2)
+        current_status = str(store_lookup[sel_store]["status"] or "Active").lower()
 
-        if b1.button("✅ Active Kar Do", use_container_width=True):
+        if b1.button(
+            "⛔ Inactive Kar Do" if current_status == "active" else "✅ Active Kar Do",
+            use_container_width=True,
+        ):
+            next_status = "Inactive" if current_status == "active" else "Active"
             exec_sql(
-                "UPDATE settings SET status='Active' WHERE store_id=%s",
-                (sel_store,),
+                "UPDATE settings SET status=%s WHERE store_id=%s",
+                (next_status, sel_store),
             )
-            st.success("Active ho gaya!")
-
-        if b2.button("⛔ Inactive Kar Do", use_container_width=True):
-            exec_sql(
-                "UPDATE settings SET status='Inactive' WHERE store_id=%s",
-                (sel_store,),
-            )
-            st.warning("Inactive ho gaya!")
+            st.success(f"Store {next_status} ho gaya!")
             st.rerun()
+
+        with st.expander("🗑️ Store Permanently Delete Karo"):
+            st.warning(
+                "Warning: Is action se selected store ka stock, sales, purchase, "
+                "udhaar, settings aur login account permanently delete ho jayega. "
+                "Pehle backup download kar lena."
+            )
+            st.write(f"Selected Store: **{store_lookup[sel_store]['store_name']} ({sel_store})**")
+            confirm_store_id = st.text_input(
+                "Confirm karne ke liye neeche exact Store ID likhein",
+                key="confirm_delete_store_id",
+            )
+            confirm_delete = st.checkbox(
+                "Main samajhta/samajhti hoon ke ye data permanently delete hoga.",
+                key="confirm_delete_store_checkbox",
+            )
+            if st.button(
+                "⚠️ Permanently Delete Store",
+                type="primary",
+                use_container_width=True,
+                key="permanent_delete_store_button",
+            ):
+                if confirm_store_id.strip() != sel_store:
+                    st.error("Store ID match nahi hui. Delete nahi kiya gaya.")
+                elif not confirm_delete:
+                    st.error("Pehle confirmation checkbox tick karein.")
+                else:
+                    try:
+                        delete_store_completely(sel_store)
+                        st.success("Selected store aur uska tamam data delete ho gaya.")
+                        st.rerun()
+                    except Exception as exc:
+                        st.error(f"Store delete nahi ho saka: {exc}")
 
     st.subheader("Password Change Karo")
     usernames = [row["username"] for row in fetchall(
@@ -475,9 +682,10 @@ if menu == "🛡️ Admin Panel":
             if ch_user and new_pass:
                 exec_sql(
                     "UPDATE users SET password=%s WHERE username=%s",
-                    (new_pass, ch_user),
+                    (hash_password(new_pass), ch_user),
                 )
-                st.success(f"{ch_user} ka password change ho gaya!")
+                st.success(f"{ch_user} ka password securely change ho gaya!")
+                st.rerun()
 
 
 # =========================================================
