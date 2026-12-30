@@ -725,17 +725,22 @@ elif menu == "🏠 Dashboard":
        WHERE date >= %s AND date < %s AND store_id=%s""",
     ((today.replace(day=1)), (today.replace(day=28) + timedelta(days=4)).replace(day=1), SID),
 )
-    month_profit = 0
-    if not month_sales_df.empty:
-       for _, row in month_sales_df.iterrows():
-        stock_row = fetchone(
-            "SELECT buy_price FROM stock WHERE name=%s AND store_id=%s LIMIT 1",
-            (row["item"], SID),
-        )
-        buy = float(stock_row["buy_price"]) if stock_row and stock_row["buy_price"] else 0
-        sell = float(row["price"]) if row["price"] else 0
-        qty = float(row["qty"]) if row["qty"] else 0
-        month_profit += (sell - buy) * qty
+        month_profit = 0
+        if not month_sales_df.empty:
+            for _, row in month_sales_df.iterrows():
+            # --- FIX 1: Profit Sale wale Buy Price se, Stock wale se nahi ---
+                if "buy_price" in row and row["buy_price"] is not None and float(row["buy_price"]) > 0:
+                    buy = float(row["buy_price"])
+                else:
+                # Purani Sales jahan buy_price save nahi tha, unke liye Stock se lo
+                    stock_row = fetchone(
+                        "SELECT buy_price FROM stock WHERE name=%s AND store_id=%s LIMIT 1",
+                         (row["item"], SID),
+                    )
+                    buy = float(stock_row["buy_price"]) if stock_row and stock_row["buy_price"] else 0
+               sell = float(row["price"]) if row["price"] else 0
+               qty = float(row["qty"]) if row["qty"] else 0
+               month_profit += (sell - buy) * qty
     total_stock = fetchone(
         """SELECT COUNT(*) AS items, COALESCE(SUM(qty), 0) AS quantity,
                   COALESCE(SUM(qty * buy_price), 0) AS value
@@ -986,7 +991,13 @@ elif menu == "🛒 Sale":
         st.metric("Total Bill", f"Rs {total:,.0f}")
 
         if st.button("✅ Sale Confirm Karo", use_container_width=True):
-            # Stock update ko condition ke saath karein taake negative stock na ho.
+            # --- FIX 1: Profit 100% Accurate ---
+            try:
+                exec_sql("ALTER TABLE sales ADD COLUMN IF NOT EXISTS buy_price FLOAT DEFAULT 0")
+            except:
+                pass
+            sale_buy_price = float(row["buy_price"]) if "buy_price" in row else 0
+
             exec_sql(
                 """UPDATE stock SET qty=qty-%s
                    WHERE id=%s AND store_id=%s AND qty >= %s""",
@@ -994,8 +1005,8 @@ elif menu == "🛒 Sale":
             )
             exec_sql(
                 """INSERT INTO sales
-                   (date, item, qty, price, total, customer, payment, store_id)
-                   VALUES (%s, %s, %s, %s, %s, %s, %s, %s)""",
+                   (date, item, qty, price, total, customer, payment, store_id, buy_price)
+                   VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)""",
                 (
                     date.today(),
                     row["name"],
@@ -1005,6 +1016,7 @@ elif menu == "🛒 Sale":
                     cust,
                     pay,
                     SID,
+                    sale_buy_price,
                 ),
             )
             if pay == "Udhaar" and cust:
@@ -1075,7 +1087,21 @@ elif menu == "📦 Purchase":
     st.header("📦 Purchase")
 
     with st.form("pur"):
-        item = st.text_input("Dawai Ka Naam")
+        # --- FIX 2: Purchase me Purani Dawai Search ---
+        stock_list = read_sql("SELECT name, qty, buy_price FROM stock WHERE store_id=%s ORDER BY name", (SID,))
+        all_names = stock_list['name'].tolist() if not stock_list.empty else []
+ 
+        choice = st.selectbox("Dawai Ka Naam (Search Karo)",
+            ["+ Nayi Dawai Add Karo"] + all_names)
+
+        if choice == "+ Nayi Dawai Add Karo":
+            item = st.text_input("Nayi Dawai Ka Naam Likho")
+        else:
+            item = choice
+         # Purani dawai ki detail dikhao
+            old_info = stock_list[stock_list['name'] == choice].iloc[0]
+            st.info(f"Stock me pehle se hai: Qty = {old_info['qty']} | Purana Buy Price = Rs {old_info['buy_price']}")
+
         qty = st.number_input("Quantity", min_value=1.0)
         total = st.number_input("Total Bill", min_value=0.0)
         supp = st.text_input("Supplier")
