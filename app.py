@@ -1294,8 +1294,21 @@ elif menu == "📊 Report":
                    WHERE date::text LIKE %s AND store_id=%s"""
         report_params = (year + "%", SID)
 
-    sale_month = read_sql(sale_q, report_params)
-    purchase_month = read_sql(pur_q, report_params)
+        sale_all = read_sql("SELECT * FROM sales WHERE store_id=%s", (SID,))
+    purchase_all = read_sql("SELECT * FROM purchase WHERE store_id=%s", (SID,))
+
+    def _filter_by_period(df):
+        if df.empty:
+            return df
+        d = pd.to_datetime(df["date"], errors="coerce", dayfirst=True)
+        if report_type == "Monthly":
+            mask = d.dt.strftime("%Y-%m") == period
+        else:
+            mask = d.dt.strftime("%Y") == period
+        return df[mask]
+
+    sale_month = _filter_by_period(sale_all)
+    purchase_month = _filter_by_period(purchase_all)
     total_sale = sale_month["total"].sum() if not sale_month.empty and "total" in sale_month.columns else 0
     total_purchase = purchase_month["total"].sum() if not purchase_month.empty and "total" in purchase_month.columns else 0
     total_profit = 0
