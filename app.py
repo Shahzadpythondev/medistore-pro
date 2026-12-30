@@ -1280,7 +1280,7 @@ elif menu == "📊 Report":
             value=date.today().strftime("%Y-%m"),
         )
         period = month
-        sale_q = """SELECT * FROM sales
+     sale_q = """SELECT * FROM sales
                     WHERE date::text LIKE %s AND store_id=%s"""
         pur_q = """SELECT * FROM purchase
                    WHERE date::text LIKE %s AND store_id=%s"""
@@ -1295,7 +1295,7 @@ elif menu == "📊 Report":
         report_params = (year + "%", SID)
 
         sale_all = read_sql("SELECT * FROM sales WHERE store_id=%s", (SID,))
-    purchase_all = read_sql("SELECT * FROM purchase WHERE store_id=%s", (SID,))
+        purchase_all = read_sql("SELECT * FROM purchase WHERE store_id=%s", (SID,))
 
     def _filter_by_period(df):
         if df.empty:
