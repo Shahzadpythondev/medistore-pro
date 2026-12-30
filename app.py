@@ -719,6 +719,23 @@ elif menu == "🏠 Dashboard":
            WHERE date >= %s AND date < %s AND store_id=%s""",
         (today.replace(day=1), (today.replace(day=28) + timedelta(days=4)).replace(day=1), SID),
     )["value"]
+    # --- DASHBOARD SAHI PROFIT ---
+    month_sales_df = read_sql(
+    """SELECT * FROM sales
+       WHERE date >= %s AND date < %s AND store_id=%s""",
+    ((today.replace(day=1)), (today.replace(day=28) + timedelta(days=4)).replace(day=1), SID),
+)
+    month_profit = 0
+    if not month_sales_df.empty:
+       for _, row in month_sales_df.iterrows():
+        stock_row = fetchone(
+            "SELECT buy_price FROM stock WHERE name=%s AND store_id=%s LIMIT 1",
+            (row["item"], SID),
+        )
+        buy = float(stock_row["buy_price"]) if stock_row and stock_row["buy_price"] else 0
+        sell = float(row["price"]) if row["price"] else 0
+        qty = float(row["qty"]) if row["qty"] else 0
+        month_profit += (sell - buy) * qty
     total_stock = fetchone(
         """SELECT COUNT(*) AS items, COALESCE(SUM(qty), 0) AS quantity,
                   COALESCE(SUM(qty * buy_price), 0) AS value
@@ -733,8 +750,7 @@ elif menu == "🏠 Dashboard":
     low_stock = fetchone(
         "SELECT COUNT(*) AS value FROM stock WHERE qty <= 10 AND store_id=%s",
         (SID,),
-    )["value"]
-
+    )
     c1, c2, c3, c4 = st.columns(4)
     with c1:
         st.markdown(
@@ -751,7 +767,7 @@ elif menu == "🏠 Dashboard":
             border-left:5px solid #0d6efd;"><p style="margin:0; font-size:13px; color:#555;">
             Is Mahine Ki Sale</p><h3 style="margin:4px 0 0 0;">Rs {month_sale:,.0f}</h3>
             <p style="margin:2px 0 0 0; font-size:12px; color:#0d6efd;">
-            Profit: Rs {month_sale-month_pur:,.0f}</p></div>""",
+            Profit: Rs {month_profit:.0f}</p></div>""",
             unsafe_allow_html=True,
         )
     with c3:
