@@ -745,7 +745,7 @@ elif menu == "🏠 Dashboard":
     total_udhaar = fetchone(
         """SELECT COALESCE(SUM(amount), 0) AS value FROM udhaar
            WHERE status='Pending' AND store_id=%s""",
-        (SID,)["value"]
+        (SID,),
     )["value"]
     low_stock = fetchone(
         "SELECT COUNT(*) AS value FROM stock WHERE qty <= 10 AND store_id=%s",
