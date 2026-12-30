@@ -720,27 +720,27 @@ elif menu == "🏠 Dashboard":
         (today.replace(day=1), (today.replace(day=28) + timedelta(days=4)).replace(day=1), SID),
     )["value"]
     # --- DASHBOARD SAHI PROFIT ---
-    month_sales_df = read_sql(
-    """SELECT * FROM sales
-       WHERE date >= %s AND date < %s AND store_id=%s""",
-    ((today.replace(day=1)), (today.replace(day=28) + timedelta(days=4)).replace(day=1), SID),
-)
-        month_profit = 0
-        if not month_sales_df.empty:
-            for _, row in month_sales_df.iterrows():
+        month_sales_df = read_sql(
+        """SELECT * FROM sales
+           WHERE date >= %s AND date < %s AND store_id=%s""",
+        ((today.replace(day=1)), (today.replace(day=28) + timedelta(days=4)).replace(day=1), SID),
+    )
+     month_profit = 0
+     if not month_sales_df.empty:
+        for _, row in month_sales_df.iterrows():
             # --- FIX 1: Profit Sale wale Buy Price se, Stock wale se nahi ---
-                if "buy_price" in row and row["buy_price"] is not None and float(row["buy_price"]) > 0:
-                    buy = float(row["buy_price"])
-                else:
+            if "buy_price" in row and row["buy_price"] is not None and float(row["buy_price"]) > 0:
+                buy = float(row["buy_price"])
+            else:
                 # Purani Sales jahan buy_price save nahi tha, unke liye Stock se lo
-                    stock_row = fetchone(
-                        "SELECT buy_price FROM stock WHERE name=%s AND store_id=%s LIMIT 1",
-                         (row["item"], SID),
-                    )
-                    buy = float(stock_row["buy_price"]) if stock_row and stock_row["buy_price"] else 0
-               sell = float(row["price"]) if row["price"] else 0
-               qty = float(row["qty"]) if row["qty"] else 0
-               month_profit += (sell - buy) * qty
+                stock_row = fetchone(
+                    "SELECT buy_price FROM stock WHERE name=%s AND store_id=%s LIMIT 1",
+                    (row["item"], SID),
+                )
+                buy = float(stock_row["buy_price"]) if stock_row and stock_row["buy_price"] else 0
+                sell = float(row["price"]) if row["price"] else 0
+                qty = float(row["qty"]) if row["qty"] else 0
+                month_profit += (sell - buy) * qty
     total_stock = fetchone(
         """SELECT COUNT(*) AS items, COALESCE(SUM(qty), 0) AS quantity,
                   COALESCE(SUM(qty * buy_price), 0) AS value
