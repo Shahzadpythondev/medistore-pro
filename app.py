@@ -801,17 +801,17 @@ elif menu == "🏠 Dashboard":
     "SELECT * FROM sales WHERE date=%s AND store_id=%s",
     (today, SID),
 )
-today_profit = 0
-if not today_sales_df.empty:
-    for _, row in today_sales_df.iterrows():
-        stock_row = fetchone(
-            "SELECT buy_price FROM stock WHERE name=%s AND store_id=%s LIMIT 1",
-            (row["item"], SID),
-        )
-        buy = float(stock_row["buy_price"]) if stock_row and stock_row["buy_price"] else 0
-        sell = float(row["price"]) if row["price"] else 0
-        qty = float(row["qty"]) if row["qty"] else 0
-        today_profit += (sell - buy) * qty
+    today_profit = 0
+    if not today_sales_df.empty:
+        for _, row in today_sales_df.iterrows():
+            stock_row = fetchone(
+                "SELECT buy_price FROM stock WHERE name=%s AND store_id=%s LIMIT 1",
+                (row["item"], SID),
+            )
+            buy = float(stock_row["buy_price"]) if stock_row and stock_row["buy_price"] else 0
+            sell = float(row["price"]) if row["price"] else 0
+            qty = float(row["qty"]) if row["qty"] else 0
+            today_profit += (sell - buy) * qty
         st.markdown(
             f"""<div style="background:#e8f5e9; padding:16px; border-radius:12px;
             border:1px solid #198754;"><p style="margin:0; font-size:13px; color:#555;">
@@ -1281,34 +1281,34 @@ elif menu == "📊 Report":
         )
         period = month
         sale_q = """SELECT * FROM sales
-                    WHERE to_char(date, 'YYYY-MM')=%s AND store_id=%s"""
+                    WHERE date::text LIKE %s AND store_id=%s"""
         pur_q = """SELECT * FROM purchase
-                   WHERE to_char(date, 'YYYY-MM')=%s AND store_id=%s"""
-        report_params = (month, SID)
+                   WHERE date::text LIKE %s AND store_id=%s"""
+        report_params = (month + "%", SID)
     else:
         year = st.text_input("Yearly (YYYY)", value=str(date.today().year))
         period = year
         sale_q = """SELECT * FROM sales
-                    WHERE to_char(date, 'YYYY')=%s AND store_id=%s"""
+                    WHERE date::text LIKE %s AND store_id=%s"""
         pur_q = """SELECT * FROM purchase
-                   WHERE to_char(date, 'YYYY')=%s AND store_id=%s"""
-        report_params = (year, SID)
+                   WHERE date::text LIKE %s AND store_id=%s"""
+        report_params = (year + "%", SID)
 
     sale_month = read_sql(sale_q, report_params)
     purchase_month = read_sql(pur_q, report_params)
-    total_sale = sale_month["total"].sum() if not sale_month.empty else 0
-    total_purchase = purchase_month["total"].sum() if not purchase_month.empty else 0
+    total_sale = sale_month["total"].sum() if not sale_month.empty and "total" in sale_month.columns else 0
+    total_purchase = purchase_month["total"].sum() if not purchase_month.empty and "total" in purchase_month.columns else 0
     total_profit = 0
     if not sale_month.empty:
-       for _, row in sale_month.iterrows():
-        stock_row = fetchone(
-            "SELECT buy_price FROM stock WHERE name=%s AND store_id=%s LIMIT 1",
-            (row["item"], SID),
-        )
-        buy = float(stock_row["buy_price"]) if stock_row and stock_row["buy_price"] else 0
-        sell = float(row["price"]) if row["price"] else 0
-        qty = float(row["qty"]) if row["qty"] else 0
-        total_profit += (sell - buy) * qty
+        for _, row in sale_month.iterrows():
+            stock_row = fetchone(
+                "SELECT buy_price FROM stock WHERE name=%s AND store_id=%s LIMIT 1",
+                (row["item"], SID),
+            )
+            buy = float(stock_row["buy_price"]) if stock_row and stock_row["buy_price"] else 0
+            sell = float(row["price"]) if row["price"] else 0
+            qty = float(row["qty"]) if row["qty"] else 0
+            total_profit += (sell - buy) * qty
 
     c1, c2, c3 = st.columns(3)
     c1.metric("Total Sale", f"Rs {total_sale:,.0f}")
