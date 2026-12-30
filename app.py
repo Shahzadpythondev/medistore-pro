@@ -854,7 +854,7 @@ if not today_sales_df.empty:
                 """SELECT name AS Dawai, qty AS Bachi FROM stock
                    WHERE qty <= 10 AND store_id=%s ORDER BY qty""",
                 (SID,),
-            )
+            )["value"]
             st.error(f"{low_stock} Dawaiyan khatam hone wali hain!")
             st.dataframe(low_df, use_container_width=True, hide_index=True)
         else:
