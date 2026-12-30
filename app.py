@@ -745,7 +745,7 @@ elif menu == "🏠 Dashboard":
     total_udhaar = fetchone(
         """SELECT COALESCE(SUM(amount), 0) AS value FROM udhaar
            WHERE status='Pending' AND store_id=%s""",
-        (SID,),
+        (SID,)["value"]
     )["value"]
     low_stock = fetchone(
         "SELECT COUNT(*) AS value FROM stock WHERE qty <= 10 AND store_id=%s",
@@ -797,7 +797,21 @@ elif menu == "🏠 Dashboard":
             "SELECT COALESCE(SUM(total), 0) AS value FROM purchase WHERE date=%s AND store_id=%s",
             (today, SID),
         )["value"]
-        today_profit = today_sale["amount"] - today_pur
+        today_sales_df = read_sql(
+    "SELECT * FROM sales WHERE date=%s AND store_id=%s",
+    (today, SID),
+)
+today_profit = 0
+if not today_sales_df.empty:
+    for _, row in today_sales_df.iterrows():
+        stock_row = fetchone(
+            "SELECT buy_price FROM stock WHERE name=%s AND store_id=%s LIMIT 1",
+            (row["item"], SID),
+        )
+        buy = float(stock_row["buy_price"]) if stock_row and stock_row["buy_price"] else 0
+        sell = float(row["price"]) if row["price"] else 0
+        qty = float(row["qty"]) if row["qty"] else 0
+        today_profit += (sell - buy) * qty
         st.markdown(
             f"""<div style="background:#e8f5e9; padding:16px; border-radius:12px;
             border:1px solid #198754;"><p style="margin:0; font-size:13px; color:#555;">
