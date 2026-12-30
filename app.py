@@ -750,7 +750,7 @@ elif menu == "🏠 Dashboard":
     low_stock = fetchone(
         "SELECT COUNT(*) AS value FROM stock WHERE qty <= 10 AND store_id=%s",
         (SID,),
-    )
+    )["value"]
     c1, c2, c3, c4 = st.columns(4)
     with c1:
         st.markdown(
