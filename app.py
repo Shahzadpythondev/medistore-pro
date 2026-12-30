@@ -1268,7 +1268,17 @@ elif menu == "📊 Report":
     purchase_month = read_sql(pur_q, report_params)
     total_sale = sale_month["total"].sum() if not sale_month.empty else 0
     total_purchase = purchase_month["total"].sum() if not purchase_month.empty else 0
-    total_profit = total_sale - total_purchase
+    total_profit = 0
+    if not sale_month.empty:
+       for _, row in sale_month.iterrows():
+        stock_row = fetchone(
+            "SELECT buy_price FROM stock WHERE name=%s AND store_id=%s LIMIT 1",
+            (row["item"], SID),
+        )
+        buy = float(stock_row["buy_price"]) if stock_row and stock_row["buy_price"] else 0
+        sell = float(row["price"]) if row["price"] else 0
+        qty = float(row["qty"]) if row["qty"] else 0
+        total_profit += (sell - buy) * qty
 
     c1, c2, c3 = st.columns(3)
     c1.metric("Total Sale", f"Rs {total_sale:,.0f}")
