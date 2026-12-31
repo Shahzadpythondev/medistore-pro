@@ -720,11 +720,7 @@ elif menu == "🏠 Dashboard":
         (today.replace(day=1), (today.replace(day=28) + timedelta(days=4)).replace(day=1), SID),
         )["value"]
     # --- DASHBOARD SAHI PROFIT --
-    month_sales_df = read_sql(
-        """SELECT * FROM sales
-           WHERE date >= %s AND date < %s AND store_id=%s""",
-        ((today.replace(day=1)), (today.replace(day=28) + timedelta(days=4)).replace(day=1), SID),
-        )
+    month_sales_df = read_sql("SELECT item, price, qty, buy_price FROM sales WHERE DATE(date) >= %s AND DATE(date) < %s", ((today.replace(day=1) - timedelta(days=1)).isoformat(), today.replace(day=1).isoformat()))
      month_profit = 0
      if not month_sales_df.empty:
         for _, row in month_sales_df.iterrows():
