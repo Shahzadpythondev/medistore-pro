@@ -700,7 +700,7 @@ elif menu == "🏠 Dashboard":
         {OWNER} &nbsp;|&nbsp; {PHONE} &nbsp;|&nbsp; {ADDRESS} &nbsp;|&nbsp;
         📅 {date.today().strftime('%d %B %Y')}</p></div>""",
         unsafe_allow_html=True,
-    )
+        )
     st.write("")
 
     today = date.today()
@@ -708,23 +708,23 @@ elif menu == "🏠 Dashboard":
         """SELECT COALESCE(SUM(total), 0) AS amount, COUNT(*) AS bills
            FROM sales WHERE date=%s AND store_id=%s""",
         (today, SID),
-    )
+        )
     month_sale = fetchone(
         """SELECT COALESCE(SUM(total), 0) AS value FROM sales
            WHERE date >= %s AND date < %s AND store_id=%s""",
         (today.replace(day=1), (today.replace(day=28) + timedelta(days=4)).replace(day=1), SID),
-    )["value"]
+        )["value"]
     month_pur = fetchone(
         """SELECT COALESCE(SUM(total), 0) AS value FROM purchase
            WHERE date >= %s AND date < %s AND store_id=%s""",
         (today.replace(day=1), (today.replace(day=28) + timedelta(days=4)).replace(day=1), SID),
-    )["value"]
-    # --- DASHBOARD SAHI PROFIT ---
-        month_sales_df = read_sql(
+        )["value"]
+    # --- DASHBOARD SAHI PROFIT --
+    month_sales_df = read_sql(
         """SELECT * FROM sales
            WHERE date >= %s AND date < %s AND store_id=%s""",
         ((today.replace(day=1)), (today.replace(day=28) + timedelta(days=4)).replace(day=1), SID),
-    )
+        )
      month_profit = 0
      if not month_sales_df.empty:
         for _, row in month_sales_df.iterrows():
@@ -746,16 +746,16 @@ elif menu == "🏠 Dashboard":
                   COALESCE(SUM(qty * buy_price), 0) AS value
            FROM stock WHERE store_id=%s""",
         (SID,),
-    )
+        )
     total_udhaar = fetchone(
         """SELECT COALESCE(SUM(amount), 0) AS value FROM udhaar
            WHERE status='Pending' AND store_id=%s""",
         (SID,),
-    )["value"]
+        )["value"]
     low_stock = fetchone(
         "SELECT COUNT(*) AS value FROM stock WHERE qty <= 10 AND store_id=%s",
         (SID,),
-    )["value"]
+        )["value"]
     c1, c2, c3, c4 = st.columns(4)
     with c1:
         st.markdown(
