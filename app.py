@@ -721,7 +721,7 @@ elif menu == "🏠 Dashboard":
         )["value"]
     # --- DASHBOARD SAHI PROFIT --
     month_sales_df = read_sql("SELECT item, price, qty, buy_price FROM sales WHERE DATE(date) >= %s AND DATE(date) < %s", ((today.replace(day=1) - timedelta(days=1)).isoformat(), today.replace(day=1).isoformat()))
-     month_profit = 0
+    month_profit = 0
      if not month_sales_df.empty:
         for _, row in month_sales_df.iterrows():
             # --- FIX 1: Profit Sale wale Buy Price se, Stock wale se nahi ---
