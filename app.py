@@ -237,19 +237,6 @@ def read_sql(sql, params=None):
         pool.putconn(db_conn)
 
 
-def calculate_sales_profit(sales_df):
-    """Saved sale-time cost se profit calculate kare; missing cost ko guess na kare."""
-    if sales_df.empty:
-        return 0.0, 0
-
-    buy = pd.to_numeric(sales_df["buy_price"], errors="coerce")
-    sell = pd.to_numeric(sales_df["price"], errors="coerce").fillna(0)
-    qty = pd.to_numeric(sales_df["qty"], errors="coerce").fillna(0)
-    known_cost = buy.notna()
-    profit = ((sell[known_cost] - buy[known_cost]) * qty[known_cost]).sum()
-    return float(profit), int((~known_cost).sum())
-
-
 # =========================================================
 # 5. DATABASE TABLES / ONE-TIME INITIALIZATION
 #    Tables har page rerun par dobara create nahi hotin.
@@ -297,13 +284,6 @@ def initialize_database():
 
         for command in table_commands:
             cursor.execute(command)
-
-        # Har sale ka buy price us sale ke waqt save hoga.
-        cursor.execute(
-            "ALTER TABLE sales ADD COLUMN IF NOT EXISTS buy_price DOUBLE PRECISION"
-        )
-        # Purani zero-value rows ka asal cost maloom nahi; current stock se guess na karein.
-        cursor.execute("UPDATE sales SET buy_price=NULL WHERE buy_price=0")
 
         # Existing default admin/store ko sirf tab create kare jab missing ho.
         cursor.execute("SELECT 1 FROM users WHERE username=%s", ("admin",))
@@ -720,7 +700,7 @@ elif menu == "🏠 Dashboard":
         {OWNER} &nbsp;|&nbsp; {PHONE} &nbsp;|&nbsp; {ADDRESS} &nbsp;|&nbsp;
         📅 {date.today().strftime('%d %B %Y')}</p></div>""",
         unsafe_allow_html=True,
-        )
+    )
     st.write("")
 
     today = date.today()
@@ -728,39 +708,33 @@ elif menu == "🏠 Dashboard":
         """SELECT COALESCE(SUM(total), 0) AS amount, COUNT(*) AS bills
            FROM sales WHERE date=%s AND store_id=%s""",
         (today, SID),
-        )
+    )
     month_sale = fetchone(
         """SELECT COALESCE(SUM(total), 0) AS value FROM sales
            WHERE date >= %s AND date < %s AND store_id=%s""",
         (today.replace(day=1), (today.replace(day=28) + timedelta(days=4)).replace(day=1), SID),
-        )["value"]
+    )["value"]
     month_pur = fetchone(
         """SELECT COALESCE(SUM(total), 0) AS value FROM purchase
            WHERE date >= %s AND date < %s AND store_id=%s""",
         (today.replace(day=1), (today.replace(day=28) + timedelta(days=4)).replace(day=1), SID),
-        )["value"]
-    # Dashboard monthly profit: sale-time saved buy price only.
-    month_sales_df = read_sql(
-        """SELECT item, price, qty, buy_price FROM sales
-           WHERE date >= %s AND date < %s AND store_id=%s""",
-        (today.replace(day=1), (today.replace(day=28) + timedelta(days=4)).replace(day=1), SID),
-    )
-    month_profit, month_profit_missing = calculate_sales_profit(month_sales_df)
+    )["value"]
     total_stock = fetchone(
         """SELECT COUNT(*) AS items, COALESCE(SUM(qty), 0) AS quantity,
                   COALESCE(SUM(qty * buy_price), 0) AS value
            FROM stock WHERE store_id=%s""",
         (SID,),
-        )
+    )
     total_udhaar = fetchone(
         """SELECT COALESCE(SUM(amount), 0) AS value FROM udhaar
            WHERE status='Pending' AND store_id=%s""",
         (SID,),
-        )["value"]
+    )["value"]
     low_stock = fetchone(
         "SELECT COUNT(*) AS value FROM stock WHERE qty <= 10 AND store_id=%s",
         (SID,),
-        )["value"]
+    )["value"]
+
     c1, c2, c3, c4 = st.columns(4)
     with c1:
         st.markdown(
@@ -777,14 +751,9 @@ elif menu == "🏠 Dashboard":
             border-left:5px solid #0d6efd;"><p style="margin:0; font-size:13px; color:#555;">
             Is Mahine Ki Sale</p><h3 style="margin:4px 0 0 0;">Rs {month_sale:,.0f}</h3>
             <p style="margin:2px 0 0 0; font-size:12px; color:#0d6efd;">
-            Profit: Rs {month_profit:.0f}</p></div>""",
+            Profit: Rs {month_sale-month_pur:,.0f}</p></div>""",
             unsafe_allow_html=True,
         )
-        if month_profit_missing:
-            st.warning(
-                f"{month_profit_missing} purani sale(s) ka Buy Price record nahi tha; "
-                "is liye unka profit calculate nahi kiya gaya."
-            )
     with c3:
         st.markdown(
             f"""<div style="background:#fff3cd; padding:14px; border-radius:12px;
@@ -812,11 +781,7 @@ elif menu == "🏠 Dashboard":
             "SELECT COALESCE(SUM(total), 0) AS value FROM purchase WHERE date=%s AND store_id=%s",
             (today, SID),
         )["value"]
-        today_sales_df = read_sql(
-            "SELECT price, qty, buy_price FROM sales WHERE date=%s AND store_id=%s",
-            (today, SID),
-        )
-        today_profit, today_profit_missing = calculate_sales_profit(today_sales_df)
+        today_profit = today_sale["amount"] - today_pur
         st.markdown(
             f"""<div style="background:#e8f5e9; padding:16px; border-radius:12px;
             border:1px solid #198754;"><p style="margin:0; font-size:13px; color:#555;">
@@ -826,11 +791,6 @@ elif menu == "🏠 Dashboard":
             </p></div>""",
             unsafe_allow_html=True,
         )
-        if today_profit_missing:
-            st.warning(
-                f"{today_profit_missing} purani sale(s) ka Buy Price record nahi tha; "
-                "is liye unka profit calculate nahi kiya gaya."
-            )
         st.write("")
         st.subheader("🏆 Top 5 Bikne Wali Dawaiyan")
         top_df = read_sql(
@@ -996,9 +956,7 @@ elif menu == "🛒 Sale":
         st.metric("Total Bill", f"Rs {total:,.0f}")
 
         if st.button("✅ Sale Confirm Karo", use_container_width=True):
-            # Sale ke waqt ka buy price sales table mein snapshot ke taur par save karein.
-            sale_buy_price = float(row["buy_price"]) if pd.notna(row["buy_price"]) else 0.0
-
+            # Stock update ko condition ke saath karein taake negative stock na ho.
             exec_sql(
                 """UPDATE stock SET qty=qty-%s
                    WHERE id=%s AND store_id=%s AND qty >= %s""",
@@ -1006,8 +964,8 @@ elif menu == "🛒 Sale":
             )
             exec_sql(
                 """INSERT INTO sales
-                   (date, item, qty, price, total, customer, payment, store_id, buy_price)
-                   VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)""",
+                   (date, item, qty, price, total, customer, payment, store_id)
+                   VALUES (%s, %s, %s, %s, %s, %s, %s, %s)""",
                 (
                     date.today(),
                     row["name"],
@@ -1017,7 +975,6 @@ elif menu == "🛒 Sale":
                     cust,
                     pay,
                     SID,
-                    sale_buy_price,
                 ),
             )
             if pay == "Udhaar" and cust:
@@ -1088,21 +1045,7 @@ elif menu == "📦 Purchase":
     st.header("📦 Purchase")
 
     with st.form("pur"):
-        # --- FIX 2: Purchase me Purani Dawai Search ---
-        stock_list = read_sql("SELECT name, qty, buy_price FROM stock WHERE store_id=%s ORDER BY name", (SID,))
-        all_names = stock_list['name'].tolist() if not stock_list.empty else []
- 
-        choice = st.selectbox("Dawai Ka Naam (Search Karo)",
-            ["+ Nayi Dawai Add Karo"] + all_names)
-
-        if choice == "+ Nayi Dawai Add Karo":
-            item = st.text_input("Nayi Dawai Ka Naam Likho")
-        else:
-            item = choice
-         # Purani dawai ki detail dikhao
-            old_info = stock_list[stock_list['name'] == choice].iloc[0]
-            st.info(f"Stock me pehle se hai: Qty = {old_info['qty']} | Purana Buy Price = Rs {old_info['buy_price']}")
-
+        item = st.text_input("Dawai Ka Naam")
         qty = st.number_input("Quantity", min_value=1.0)
         total = st.number_input("Total Bill", min_value=0.0)
         supp = st.text_input("Supplier")
@@ -1295,49 +1238,43 @@ elif menu == "📒 Udhaar":
 # =========================================================
 elif menu == "📊 Report":
     st.header("📊 Report")
-    report_type = st.radio("Report Kis Tarah Chahiye?", ["Monthly", "Yearly"], horizontal=True)
+    report_type = st.radio(
+        "Report Kis Tarah Chahiye?",
+        ["Monthly", "Yearly"],
+        horizontal=True,
+    )
 
     if report_type == "Monthly":
-        month = st.text_input("Monthly (YYYY-MM)", value=date.today().strftime("%Y-%m"))
+        month = st.text_input(
+            "Monthly (YYYY-MM)",
+            value=date.today().strftime("%Y-%m"),
+        )
         period = month
-        sale_q = """SELECT * FROM sales WHERE date::text LIKE %s AND store_id=%s"""
-        pur_q = """SELECT * FROM purchase WHERE date::text LIKE %s AND store_id=%s"""
-        report_params = (month + "%", SID)
+        sale_q = """SELECT * FROM sales
+                    WHERE to_char(date, 'YYYY-MM')=%s AND store_id=%s"""
+        pur_q = """SELECT * FROM purchase
+                   WHERE to_char(date, 'YYYY-MM')=%s AND store_id=%s"""
+        report_params = (month, SID)
     else:
         year = st.text_input("Yearly (YYYY)", value=str(date.today().year))
         period = year
-        sale_q = """SELECT * FROM sales WHERE date::text LIKE %s AND store_id=%s"""
-        pur_q = """SELECT * FROM purchase WHERE date::text LIKE %s AND store_id=%s"""
-        report_params = (year + "%", SID)
+        sale_q = """SELECT * FROM sales
+                    WHERE to_char(date, 'YYYY')=%s AND store_id=%s"""
+        pur_q = """SELECT * FROM purchase
+                   WHERE to_char(date, 'YYYY')=%s AND store_id=%s"""
+        report_params = (year, SID)
 
-    sale_all = read_sql("SELECT * FROM sales WHERE store_id=%s", (SID,))
-    purchase_all = read_sql("SELECT * FROM purchase WHERE store_id=%s", (SID,))
-
-    def _filter_by_period(df):
-        if df.empty:
-            return df
-        d = pd.to_datetime(df["date"], errors="coerce", dayfirst=True)
-        if report_type == "Monthly":
-            mask = d.dt.strftime("%Y-%m") == period
-        else:
-            mask = d.dt.strftime("%Y") == period
-        return df[mask]
-
-    sale_month = _filter_by_period(sale_all)
-    purchase_month = _filter_by_period(purchase_all)
-    total_sale = sale_month["total"].sum() if not sale_month.empty and "total" in sale_month.columns else 0
-    total_purchase = purchase_month["total"].sum() if not purchase_month.empty and "total" in purchase_month.columns else 0
-    total_profit, report_profit_missing = calculate_sales_profit(sale_month)
+    sale_month = read_sql(sale_q, report_params)
+    purchase_month = read_sql(pur_q, report_params)
+    total_sale = sale_month["total"].sum() if not sale_month.empty else 0
+    total_purchase = purchase_month["total"].sum() if not purchase_month.empty else 0
+    total_profit = total_sale - total_purchase
 
     c1, c2, c3 = st.columns(3)
     c1.metric("Total Sale", f"Rs {total_sale:,.0f}")
     c2.metric("Total Purchase", f"Rs {total_purchase:,.0f}")
     c3.metric("Net Profit", f"Rs {total_profit:,.0f}")
-    if report_profit_missing:
-        st.warning(
-            f"{report_profit_missing} purani sale(s) ka Buy Price record nahi tha; "
-            "is liye unka profit Net Profit mein shamil nahi hai."
-        )
+
     st.subheader("Sale Detail")
     st.dataframe(sale_month, use_container_width=True, hide_index=True)
     st.subheader("Purchase Detail")
@@ -1345,6 +1282,7 @@ elif menu == "📊 Report":
 
     if st.button("PDF Report Download - 1 Page"):
         from fpdf import FPDF
+
         pdf = FPDF(orientation="P", unit="mm", format="A4")
         pdf.set_auto_page_break(auto=False)
         pdf.add_page()
@@ -1357,15 +1295,26 @@ elif menu == "📊 Report":
         pdf.set_font("Arial", "B", 13)
         pdf.cell(0, 9, "Summary", ln=True)
         pdf.set_font("Arial", "", 12)
-        rows = [("Total Sale", f"Rs {int(total_sale)}"), ("Total Purchase", f"Rs {int(total_purchase)}"), ("Net Profit", f"Rs {int(total_profit)}"), ("Sales Missing Buy Price", str(report_profit_missing)), ("Total Bills", f"{len(sale_month)}")]
+
+        rows = [
+            ("Total Sale", f"Rs {int(total_sale)}"),
+            ("Total Purchase", f"Rs {int(total_purchase)}"),
+            ("Net Profit", f"Rs {int(total_profit)}"),
+        ]
         for label, value in rows:
             pdf.cell(90, 9, label, border=1)
             pdf.cell(0, 9, value, border=1, ln=True)
+
         pdf.ln(6)
         pdf.set_font("Arial", "I", 10)
         pdf.cell(0, 7, "Generated by MediStore Pro - Thanks!", ln=True, align="C")
         pdf_bytes = bytes(pdf.output(dest="S"))
-        st.download_button(label="PDF Download Karo", data=pdf_bytes, file_name=f"{report_type}_Report_{period}.pdf", mime="application/pdf")
+        st.download_button(
+            label="PDF Download Karo",
+            data=pdf_bytes,
+            file_name=f"{report_type}_Report_{period}.pdf",
+            mime="application/pdf",
+        )
 
 
 # =========================================================
