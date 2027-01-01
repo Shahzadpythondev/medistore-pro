@@ -1182,8 +1182,8 @@ elif menu == "📦 Purchase":
 
         if b1.button("✅ Purchase Edit Karo", use_container_width=True):
             diff_qty = float(new_p_qty) - float(prow["qty"])
-            new_per_price = (
-                float(new_p_total) / float(new_p_qty) if float(new_p_qty) > 0 else 0
+            new_per_price = round(
+                float(new_p_total) / float(new_p_qty) if float(new_p_qty) > 0 else 0,2
             )
             exec_sql(
                 """UPDATE purchase SET qty=%s, total=%s, supplier=%s
